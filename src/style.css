@@ -1,0 +1,366 @@
+/* 每个氛围都会改写这几个变量（见 src/main.ts 的 applyMood） */
+:root {
+  --bg: #131b33;
+  --ink: #f3ecdf;
+  --paper: #f6efe2;
+  --panel-ink: #1f2440;
+  --accent: #f0a04b;
+  --panel-accent: #b4571a;
+  --on-accent: #1f2440;
+  --line: color-mix(in srgb, var(--ink) 24%, transparent);
+  --panel-line: color-mix(in srgb, var(--panel-ink) 16%, transparent);
+  --veil: color-mix(in srgb, var(--bg) 76%, transparent);
+  --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  transition: background-color 0.5s ease, color 0.5s ease;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+#app canvas {
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+#app canvas:active {
+  cursor: grabbing;
+}
+
+#app canvas.is-pointer {
+  cursor: pointer;
+}
+
+/* 左上角：图纸标题栏样式的说明块 */
+.titleblock {
+  position: fixed;
+  top: 24px;
+  left: 24px;
+  max-width: 300px;
+  padding: 16px 20px 14px;
+  border: 1px solid var(--line);
+  background: var(--veil);
+  backdrop-filter: blur(12px);
+  transition: opacity 0.4s ease;
+}
+
+/* 特写时标题块让位，画面只留家具和面板 */
+.is-focused .titleblock {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 面板展开后画面变窄，中等宽度的屏幕上标题块只留标题 */
+@media (max-width: 1499px) {
+  .panel-open .lede,
+  .panel-open .meta {
+    display: none;
+  }
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--accent);
+  font: 500 12px/1.4 var(--mono);
+  letter-spacing: 0.08em;
+}
+
+h1 {
+  margin: 8px 0 6px;
+  font-size: clamp(22px, 2.4vw, 30px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+}
+
+.lede {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  opacity: 0.84;
+}
+
+.meta {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  font: 12px/1.6 var(--mono);
+  letter-spacing: 0.02em;
+  opacity: 0.72;
+}
+
+/* 左下角：氛围切换 */
+.moods {
+  position: fixed;
+  left: 24px;
+  bottom: 24px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--veil);
+  backdrop-filter: blur(12px);
+}
+
+.moods button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: 500 13px/1 var(--sans);
+  cursor: pointer;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.moods button:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+.moods button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* 底部中间：操作提示 */
+.hint {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  margin: 0;
+  padding: 8px 14px;
+  transform: translateX(-50%);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--veil);
+  font: 12px/1.4 var(--mono);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 跟着鼠标走的物件名称 */
+#tooltip {
+  position: fixed;
+  z-index: 3;
+  padding: 6px 10px;
+  transform: translate(14px, -32px);
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* 右侧：导览面板 */
+#panel {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  width: min(320px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  padding: 20px 20px 12px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--panel-ink);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
+  transition: background-color 0.5s ease, color 0.5s ease;
+}
+
+#panel .eyebrow {
+  color: var(--panel-accent);
+}
+
+#panel h2 {
+  margin: 6px 0 0;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+#panel-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+#panel-close:hover {
+  background: var(--panel-line);
+}
+
+.entries {
+  margin-top: 12px;
+  border-top: 1px solid var(--panel-line);
+}
+
+.entry {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--panel-line);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.entry-item {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.entry:hover .entry-item,
+.entry:focus-visible .entry-item {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.entry-section {
+  color: var(--panel-accent);
+  font: 500 12px/1.4 var(--mono);
+}
+
+.where,
+.blurb,
+.note {
+  margin: 0;
+}
+
+.where {
+  margin-top: 14px;
+  color: var(--panel-accent);
+  font: 500 12px/1.4 var(--mono);
+}
+
+.blurb {
+  margin-top: 8px;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.note {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--panel-accent);
+  background: var(--panel-line);
+  font-size: 13px;
+  line-height: 1.6;
+  opacity: 0.86;
+}
+
+.back {
+  margin: 14px 0 6px;
+  padding: 8px 14px;
+  border: 1px solid var(--panel-ink);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: 500 13px/1 var(--sans);
+  cursor: pointer;
+}
+
+.back:hover {
+  background: var(--panel-ink);
+  color: var(--paper);
+}
+
+/* 面板收起后，右上角留下一个重新打开的按钮 */
+#panel-open {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--veil);
+  color: var(--ink);
+  font: 500 13px/1 var(--sans);
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .titleblock {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    max-width: none;
+    padding: 12px 14px;
+  }
+
+  .lede,
+  .meta,
+  .hint {
+    display: none;
+  }
+
+  .moods {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    justify-content: center;
+  }
+
+  #panel {
+    top: auto;
+    right: 12px;
+    bottom: 68px;
+    left: 12px;
+    width: auto;
+    max-height: 44vh;
+  }
+
+  #panel-open {
+    top: auto;
+    bottom: 68px;
+    right: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}
