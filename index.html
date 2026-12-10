@@ -3,29 +3,40 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#131b33" />
+    <meta name="theme-color" content="#7fc3ec" />
     <title>kami-ay1 · 我的小房间</title>
   </head>
   <body>
     <div id="app"></div>
 
     <header class="titleblock">
-      <p class="eyebrow">3D 场景草图 · 设计稿 v0.1</p>
+      <p class="eyebrow">3D 场景草图 · 设计稿 v0.2</p>
       <h1>欢迎来我的小房间</h1>
-      <p class="lede">拖动看看四周。房间里的每件家具，都是网站的一个入口。</p>
-      <p class="meta">5.6 × 4.8 m · 娃娃屋剖视 · 白模</p>
+      <p class="lede">拖动看看四周。房间里的每样东西都能点，家具是网站的一个入口。</p>
+      <p class="meta">5.6 × 4.8 m · 娃娃屋剖视 · 全场景可交互</p>
     </header>
 
-    <nav class="moods" aria-label="切换氛围">
-      <button type="button" data-mood="cozyNight" aria-pressed="true">暖夜</button>
-      <button type="button" data-mood="sunnyDay" aria-pressed="false">晴日</button>
-      <button type="button" data-mood="darkStudio" aria-pressed="false">暗夜工作室</button>
-      <button type="button" data-mood="manga" aria-pressed="false">漫画</button>
+    <nav class="moods" aria-label="切换风格">
+      <div class="look-group" role="group" aria-label="风格">
+        <button type="button" data-style="pixel" aria-pressed="true">像素</button>
+        <button type="button" data-style="toon" aria-pressed="false">漫画</button>
+        <button type="button" data-style="lit" aria-pressed="false">写实</button>
+      </div>
+      <div class="look-group" id="palettes" role="group" aria-label="配色">
+        <button type="button" data-palette="night" aria-pressed="false">暖夜</button>
+        <button type="button" data-palette="day" aria-pressed="true">晴日</button>
+        <button type="button" data-palette="neon" aria-pressed="false">暗夜</button>
+      </div>
     </nav>
 
-    <p class="hint">拖动旋转 · 滚轮缩放 · 点击家具</p>
+    <p class="hint">拖动旋转 · 滚轮缩放 · 房间里的东西都能点</p>
 
     <div id="tooltip" role="status" aria-live="polite" hidden></div>
+
+    <div id="dialog" role="status" aria-live="polite" hidden>
+      <p class="name"></p>
+      <p class="text"></p>
+    </div>
 
     <aside id="panel" aria-label="房间导览">
       <button type="button" id="panel-close" aria-label="收起导览">×</button>

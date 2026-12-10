@@ -83,6 +83,13 @@ body {
   }
 }
 
+/* 窗口再窄一些，中间的操作提示会和左下角的切换按钮叠在一起，先收起来 */
+@media (max-width: 1099px) {
+  .hint {
+    display: none;
+  }
+}
+
 .eyebrow {
   margin: 0;
   color: var(--accent);
@@ -114,18 +121,36 @@ h1 {
   opacity: 0.72;
 }
 
-/* 左下角：氛围切换 */
+/* 左下角：风格 × 配色 */
 .moods {
   position: fixed;
   left: 24px;
   bottom: 24px;
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: 999px;
   background: var(--veil);
   backdrop-filter: blur(12px);
+}
+
+.look-group {
+  display: flex;
+  gap: 2px;
+}
+
+.look-group + .look-group {
+  padding-left: 8px;
+  margin-left: 4px;
+  border-left: 1px solid var(--line);
+}
+
+/* 漫画只有黑白一套，配色这一组就用不上了 */
+.look-group[aria-disabled="true"] {
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 .moods button {
@@ -357,10 +382,142 @@ h1 {
   }
 }
 
+/* 底部中间：点了一下小物件后，对话框里说的一句话。只是用来看的，不拦鼠标 */
+#dialog {
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  bottom: 76px;
+  width: min(520px, calc(100vw - 48px));
+  padding: 14px 18px 16px;
+  transform: translateX(-50%);
+  border: 1px solid var(--panel-line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--panel-ink);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+
+#dialog .name {
+  margin: 0;
+  color: var(--panel-accent);
+  font: 500 12px/1.4 var(--mono);
+  letter-spacing: 0.06em;
+}
+
+#dialog .text {
+  margin: 6px 0 0;
+  min-height: 1.7em;
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+/* ---------- 像素风：直角、硬边阴影、双层描边的窗口 ---------- */
+.is-pixel {
+  --mono: "Zpix", "Fusion Pixel 12px Proportional SC", "SimSun", "宋体", ui-monospace, Consolas, monospace;
+}
+
+.is-pixel .titleblock,
+.is-pixel .moods,
+.is-pixel .hint,
+.is-pixel #tooltip,
+.is-pixel #panel,
+.is-pixel #panel-open,
+.is-pixel #dialog {
+  border: 3px solid var(--ink);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--panel-ink);
+  backdrop-filter: none;
+  box-shadow: 0 0 0 3px var(--bg), 6px 6px 0 rgba(0, 0, 0, 0.25);
+}
+
+.is-pixel .titleblock {
+  color: var(--panel-ink);
+}
+
+.is-pixel .titleblock .lede {
+  color: var(--panel-ink);
+}
+
+.is-pixel .meta {
+  border-top-color: var(--panel-line);
+}
+
+/* 标题是一张放大两倍的点阵字画布 */
+.is-pixel h1 canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.is-pixel .moods button,
+.is-pixel .eyebrow,
+.is-pixel .meta,
+.is-pixel .hint,
+.is-pixel .entry-section,
+.is-pixel .where {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.is-pixel .moods button {
+  padding: 9px 14px;
+}
+
+.is-pixel .moods button:hover {
+  background: var(--panel-line);
+}
+
+.is-pixel .moods button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.is-pixel .look-group + .look-group {
+  border-left-color: var(--panel-line);
+}
+
+.is-pixel #panel,
+.is-pixel #dialog {
+  box-shadow: 0 0 0 3px var(--bg), 8px 8px 0 rgba(0, 0, 0, 0.25);
+}
+
+.is-pixel .entries,
+.is-pixel .entry {
+  border-color: var(--panel-line);
+}
+
+.is-pixel #panel-close:hover {
+  background: var(--panel-line);
+}
+
+/* 对话框右下角一闪一闪的“继续”箭头 */
+.is-pixel #dialog::after {
+  content: "▼";
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  color: var(--panel-ink);
+  font-size: 12px;
+  line-height: 1;
+  animation: pixel-blink 0.8s steps(1, end) infinite;
+}
+
+@keyframes pixel-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition: none !important;
+  }
+
+  .is-pixel #dialog::after {
+    animation: none;
   }
 }
