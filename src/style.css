@@ -1,0 +1,567 @@
+:root {
+  --sky: #0d2029;
+  --paper: #f4efe6;
+  --haze: rgba(244, 239, 230, 0.66);
+  --faint: rgba(244, 239, 230, 0.42);
+  --line: rgba(244, 239, 230, 0.18);
+  --apricot: #ffb570;
+  --ink: #1b2a30;
+  --display: "LXGW WenKai", "Kaiti SC", "STKaiti", "KaiTi", serif;
+  --body: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  --mono: "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+  --edge: clamp(24px, 3.9vw, 56px);
+  --gutter: clamp(136px, 12.8vw, 184px);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--sky);
+  scroll-behavior: smooth;
+  scrollbar-color: rgba(244, 239, 230, 0.26) transparent;
+  scrollbar-width: thin;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+  color: var(--paper);
+  font-family: var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--apricot);
+  outline-offset: 4px;
+  border-radius: 999px;
+}
+
+/* 3D 星球固定铺满全屏，放在最底层；文字层叠在上面 */
+#stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: arrive 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+}
+
+.top {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 3;
+  height: 92px;
+  padding: 0 var(--edge);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.top a {
+  pointer-events: auto;
+}
+
+.mark {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 24px;
+  color: var(--paper);
+  text-decoration: none;
+}
+
+.out {
+  font-family: var(--mono);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: var(--haze);
+  text-decoration: none;
+}
+
+.out:hover {
+  color: var(--paper);
+}
+
+/* 降落刻度 */
+.rail {
+  position: fixed;
+  left: var(--edge);
+  top: 150px;
+  bottom: 104px;
+  z-index: 3;
+  width: 160px;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--mono);
+  pointer-events: none;
+}
+
+.alt {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: var(--faint);
+}
+
+.alt b {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+  font-size: 16px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: var(--haze);
+}
+
+.stops {
+  flex: 1;
+  position: relative;
+  margin: 26px 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.stops::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 8px;
+  bottom: 8px;
+  width: 1px;
+  background: var(--line);
+}
+
+.stops li {
+  position: relative;
+  padding-left: 26px;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--faint);
+  transition: color 0.4s;
+}
+
+.stops a {
+  color: inherit;
+  text-decoration: none;
+  pointer-events: auto;
+}
+
+.stops a:hover {
+  color: var(--paper);
+}
+
+.stops i {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid var(--faint);
+  background: var(--sky);
+  transition:
+    background-color 0.4s,
+    border-color 0.4s,
+    box-shadow 0.4s;
+}
+
+.stops li.soon {
+  opacity: 0.55;
+}
+
+.stops li.on {
+  color: var(--paper);
+}
+
+.stops li.on i {
+  border-color: var(--apricot);
+  background: var(--apricot);
+  box-shadow: 0 0 0 5px rgba(255, 181, 112, 0.16);
+}
+
+/* 板块本身不挡鼠标，好让下面的 3D 能被点到；链接和按钮照常能点 */
+main {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.panel {
+  position: relative;
+  pointer-events: none;
+}
+
+.panel a,
+.panel button {
+  pointer-events: auto;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.32em;
+  color: var(--apricot);
+}
+
+.sub {
+  margin: 14px 0 0;
+  font-size: 18px;
+  line-height: 1.75;
+  color: var(--haze);
+}
+
+/* 01 首页 */
+.panel-home {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+}
+
+.copy {
+  max-width: 520px;
+  margin-left: var(--gutter);
+  padding-top: 48px;
+}
+
+.copy h1 {
+  margin: 22px 0 14px -6px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(64px, 8.4vw, 120px);
+  line-height: 1.04;
+  letter-spacing: -0.005em;
+}
+
+.lead {
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(28px, 2.8vw, 40px);
+  line-height: 1.3;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 34px;
+}
+
+.btn {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 15px 30px;
+  border-radius: 999px;
+  text-decoration: none;
+  transition:
+    transform 0.2s,
+    background-color 0.2s,
+    border-color 0.2s;
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+}
+
+.btn.primary {
+  background: var(--apricot);
+  color: var(--ink);
+}
+
+.btn.primary:hover {
+  background: #ffc48c;
+}
+
+.btn.ghost {
+  border: 1px solid var(--line);
+  color: var(--paper);
+}
+
+.btn.ghost:hover {
+  border-color: var(--haze);
+}
+
+.hint {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  margin: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.24em;
+  white-space: nowrap;
+  color: var(--faint);
+  transition: opacity 0.5s;
+}
+
+.hint i {
+  width: 1px;
+  height: 34px;
+  background: linear-gradient(var(--apricot), transparent);
+  transform-origin: top;
+  animation: drop 2.4s ease-in-out infinite;
+}
+
+body[data-section="skills"] .hint {
+  opacity: 0;
+}
+
+@keyframes drop {
+  0% {
+    transform: scaleY(0);
+    opacity: 1;
+  }
+  60% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 0;
+  }
+}
+
+/* 02 技能：这一段比一屏高，标题停在屏幕里，星球在旁边转 */
+.panel-skills {
+  min-height: 150vh;
+}
+
+.pin {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.sec-head {
+  position: absolute;
+  left: var(--gutter);
+  top: max(215px, 24vh);
+  width: min(250px, 26vw);
+}
+
+.sec-head h2 {
+  margin: 8px 0;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(40px, 3.2vw, 46px);
+  line-height: 1.1;
+}
+
+.sec-head .sub {
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.legend button {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(13, 32, 41, 0.6);
+  color: var(--haze);
+  font-family: var(--body);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    color 0.2s;
+}
+
+.legend button::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--dot);
+}
+
+.legend button:hover {
+  color: var(--paper);
+}
+
+.legend button[aria-pressed="true"] {
+  border-color: var(--apricot);
+  color: var(--paper);
+}
+
+/* 技能清单：平时只给读屏软件读 */
+.skill-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.skill-list li {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(13, 32, 41, 0.72);
+  color: var(--haze);
+  font-size: 14px;
+}
+
+.has-3d .skill-list {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 指到牌子上时冒出来的名字 */
+.tile-tip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 4;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 17px;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 26px));
+}
+
+.tile-tip::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  background: var(--paper);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+/* 手机：星球占上半屏，内容在下半屏 */
+@media (max-width: 720px) {
+  .top {
+    height: 68px;
+  }
+
+  .mark {
+    font-size: 20px;
+  }
+
+  .rail {
+    display: none;
+  }
+
+  .panel-home {
+    align-items: flex-end;
+    padding-bottom: max(11vh, 56px);
+  }
+
+  .copy {
+    margin: 0 var(--edge);
+    padding-top: 0;
+  }
+
+  .copy h1 {
+    font-size: clamp(64px, 19vw, 96px);
+  }
+
+  .lead {
+    font-size: 30px;
+  }
+
+  .sub {
+    font-size: 16px;
+  }
+
+  .panel-skills {
+    min-height: 140vh;
+  }
+
+  .sec-head {
+    left: var(--edge);
+    right: var(--edge);
+    top: auto;
+    bottom: max(9vh, 44px);
+    width: auto;
+  }
+
+  .hint {
+    display: none;
+  }
+}
+
+@media (max-height: 560px) and (min-width: 721px) {
+  .rail {
+    display: none;
+  }
+
+  .copy {
+    margin-left: var(--edge);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  #stage {
+    animation: none;
+  }
+
+  .hint i {
+    animation: none;
+    transform: none;
+  }
+
+  .btn,
+  .stops li,
+  .stops i,
+  .hint {
+    transition: none;
+  }
+}

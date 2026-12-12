@@ -3,9 +3,63 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>kami-ay1</title>
+    <meta name="theme-color" content="#0d2029" />
+    <meta name="description" content="kami-ay1 的个人网站：一颗可以降落的小星球。" />
+    <title>kami-ay1 · 我的小星球</title>
   </head>
   <body>
+    <canvas id="stage" aria-hidden="true"></canvas>
+
+    <header class="top">
+      <a class="mark" href="#home">kami-ay1</a>
+      <a class="out" href="https://github.com/kami-ay1" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </header>
+
+    <!-- 降落刻度：既是滚动进度，也是整站的目录。还没做的板块先灰着 -->
+    <aside class="rail" aria-label="降落刻度">
+      <p class="alt"><span>离地面</span><b data-altitude>2.6 个星球半径</b></p>
+      <ol class="stops">
+        <li data-stop="home" class="on"><a href="#home"><i></i>远景 · 首页</a></li>
+        <li data-stop="skills"><a href="#skills"><i></i>环带 · 技能</a></li>
+        <li class="soon"><i></i>轨道 · 项目</li>
+        <li class="soon"><i></i>降落 · 经历</li>
+        <li class="soon"><i></i>地表 · 关于我</li>
+        <li class="soon"><i></i>信标 · 联系</li>
+      </ol>
+      <p class="alt"><span>地面</span><b>0 米</b></p>
+    </aside>
+
+    <main>
+      <section id="home" class="panel panel-home" aria-labelledby="home-title">
+        <div class="copy">
+          <p class="eyebrow">你好，我是</p>
+          <h1 id="home-title">kami-ay1</h1>
+          <p class="lead">欢迎降落我的小星球</p>
+          <p class="sub">往下滚，从环带一路落到地面。<br />我会的东西、做过的项目、走过的路，都在这颗星球上。</p>
+          <div class="actions">
+            <a class="btn primary" href="#projects">看项目</a>
+            <a class="btn ghost" href="#contact">联系我</a>
+          </div>
+        </div>
+        <p class="hint" aria-hidden="true"><span>滚动，开始降落</span><i></i></p>
+      </section>
+
+      <section id="skills" class="panel panel-skills" aria-labelledby="skills-title">
+        <div class="pin">
+          <div class="sec-head">
+            <p class="eyebrow">02 · 环带</p>
+            <h2 id="skills-title">技能</h2>
+            <p class="sub">绕着星球转的每一块小牌子，是一项我会用的工具。碰到它会弹起来，告诉你它叫什么。</p>
+            <div class="legend"></div>
+          </div>
+          <!-- 有 3D 时只给读屏软件用；浏览器不支持 3D 时显示成一张技能清单 -->
+          <ul class="skill-list" aria-label="技能清单"></ul>
+        </div>
+      </section>
+    </main>
+
+    <p id="tile-tip" class="tile-tip" hidden></p>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
