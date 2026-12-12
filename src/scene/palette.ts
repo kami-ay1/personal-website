@@ -1,616 +1,547 @@
-import { Color } from 'three'
-
-/** 氛围名称：同一间房，几套“皮肤” */
-export type MoodName = 'pixelNight' | 'pixelDay' | 'pixelNeon' | 'manga' | 'cozyNight' | 'sunnyDay' | 'darkStudio'
+/** 氛围名称：同一间房，几套天色 */
+export type MoodName = 'pixelDusk' | 'pixelNight' | 'pixelDay' | 'manga' | 'litDusk' | 'litNight' | 'litDay'
 /** 渲染风格：pixel 像素（低分辨率 + 色板），toon 漫画（墨线 + 网点），lit 写实 */
 export type StyleName = 'pixel' | 'toon' | 'lit'
-/** 配色：每种风格下都有这几套，像素风里就是换色板 */
-export type PaletteName = 'night' | 'day' | 'neon'
+/** 天色：每种风格下都有这几套 */
+export type PaletteName = 'dusk' | 'night' | 'day'
 
-/** 风格 × 配色 → 氛围。漫画只有一套，配色选哪个都是它 */
+/** 风格 × 天色 → 氛围。漫画只有一套，天色选哪个都是它 */
 export const looks: Record<StyleName, Record<PaletteName, MoodName>> = {
-  pixel: { night: 'pixelNight', day: 'pixelDay', neon: 'pixelNeon' },
-  toon: { night: 'manga', day: 'manga', neon: 'manga' },
-  lit: { night: 'cozyNight', day: 'sunnyDay', neon: 'darkStudio' },
+  pixel: { dusk: 'pixelDusk', night: 'pixelNight', day: 'pixelDay' },
+  toon: { dusk: 'manga', night: 'manga', day: 'manga' },
+  lit: { dusk: 'litDusk', night: 'litNight', day: 'litDay' },
+}
+
+/**
+ * 屋里的颜色。
+ * 写的就是“环境光底下看到的样子”：朝前的面大约是原色，朝上的面更亮，灯照到的地方再往上加。
+ */
+export interface Colors {
+  /** 画面外、房间上方的背景 */
+  background: string
+  wall: string
+  /** 墙上压暗的颗粒 */
+  wallSpeck: string
+  /** 窗帘：暗、中、亮三种褶 */
+  curtain: string[]
+  /** 地板的几种木板 */
+  floor: string[]
+  floorSeam: string
+  rug: string
+  /** 地毯上的花纹：暗边、亮花、深线 */
+  rugTrim: string[]
+  /** 深色木家具的正面：柜身、桌腿、桌沿 */
+  wood: string
+  woodDark: string
+  /** 木头朝上的面：柜顶、搁板，是一条亮边 */
+  woodTop: string
+  /** 桌面 */
+  desk: string
+  deskDark: string
+  metal: string
+  /** 窗框、显示器边框、搁板的支架 */
+  frame: string
+  /** 床垫朝上的面、面上的褶、侧面 */
+  bed: string
+  bedLight: string
+  bedDark: string
+  cushion: string
+  cushionDark: string
+  chair: string
+  chairLight: string
+  /** 桌上的红色小音箱 */
+  accent: string
+  plant: string
+  plantDark: string
+  plantLight: string
+  pot: string
+  flowers: string[]
+  /** 屏幕没亮时的底色 */
+  screen: string
+  /** 显示器发出来的光 */
+  glow: string
+  led: string
+  /** 桌上那台小仪器的荧光绿 */
+  scope: string
+  cat: string
+}
+
+/** 窗外的景色。高度都是窗外那张画片上的米数，越大越高 */
+export interface View {
+  /** 天空从上到下分成几档：[这一档的底边在多高, 颜色]，相邻两档之间用抖动过渡 */
+  sky: [number, string][]
+  /** 天顶的云：亮的一种和暗的一种，没有就是 null */
+  cloud: string | null
+  cloudDark: string | null
+  /** 楼群上面那一圈没散掉的光 */
+  haze: string | null
+  /** 高楼：楼面、一层一层的楼板线、背光那一侧 */
+  tower: string
+  towerLine: string
+  towerDark: string
+  /** 中层的楼、更低一点的楼 */
+  block: string
+  blockDark: string
+  low: string
+  /** 没亮的窗 */
+  windowDark: string
+  /** 亮着的窗 */
+  windows: string[]
+  /** 一扇窗亮着的概率 */
+  lit: number
+  /** 霓虹招牌：粉、橙、青、黄、白 */
+  signs: [string, string, string, string, string]
+  /** 星星的数量 */
+  stars: number
+  /** 月亮或太阳：[颜色, 横向位置, 纵向位置]（0 到 1），null 表示没有 */
+  orb: [string, number, number] | null
+  moon: boolean
 }
 
 export interface Mood {
   label: string
   style: StyleName
+  /** 一进来，顶灯是开着还是关着 */
   lampOn: boolean
-  /** 卡通着色的明暗分级：背光、侧光、受光各占多少。像素和漫画用得到 */
+  /** 卡通着色的明暗分级。像素和漫画用得到 */
   tones: number[]
-  /** 雾：远处慢慢融进背景色 */
   fog: { near: number; far: number }
-  /** 描边用的墨色 */
+  /** 轮廓线和折痕各把颜色往墨色里压多深（0 到 1） */
   ink: string
-  /** 像素风色板里一定要有的颜色：高光、星星这类不受光照的东西 */
-  swatches: string[]
+  line: number
+  fold: number
+  /** 顶灯关着时，屋里那些自己亮着的像素画整体乘的系数 */
+  dim: number
   /** 页面浮层的配色（写进 CSS 变量） */
   ui: {
     bg: string
-    ink: string
-    paper: string
-    panelInk: string
+    fg: string
+    panel: string
+    panelFg: string
     accent: string
-    panelAccent: string
     onAccent: string
+    panelAccent: string
     /** 悬停时套在家具外面的线框颜色 */
     hover: string
   }
-  /** 场景配色。像素风里相近的颜色故意共用同一个值，色板才小得起来 */
-  colors: {
-    background: string
-    wall: string
-    wallTrim: string
-    floor: string
-    floorStripe: string
-    wood: string
-    woodDark: string
-    fabric: string
-    pillow: string
-    accent: string
-    plant: string
-    pot: string
-    screen: string
-    glow: string
-    rug: string
-    rugBlob: string[]
-    metal: string
-    frame: string
-    books: string[]
-    cat: string
-  }
-  /** 窗外的景色，画在一张贴图上 */
-  sky: {
-    /** paint 平涂，ink 加墨线勾边，pixel 小画布像素图 */
-    style: 'paint' | 'ink' | 'pixel'
-    stars: boolean
-    top: string
-    bottom: string
-    ground: string
-    orb: string | null
-    orbGlow: string
-    clouds: string | null
-    city: string | null
-    cityWindows: string
-    hills: string | null
-  }
-  /** 灯光。点光源强度单位是坎德拉，方向光不随距离衰减 */
+  colors: Colors
+  view: View
+  /**
+   * 灯光。点光源、聚光的强度单位是坎德拉，方向光不随距离衰减。
+   * 环境光让屋里的东西大致原色显示，其余几盏只负责各自照亮的一小块
+   */
   lights: {
     hemi: { sky: string; ground: string; intensity: number }
-    sun: { color: string; intensity: number; position: [number, number, number] }
-    fill: { color: string; intensity: number; position: [number, number, number] }
-    lamp: { color: string; intensity: number }
-    monitor: { color: string; intensity: number }
-    accents: { color: string; intensity: number; position: [number, number, number]; distance: number }[]
+    /** 从窗外照进来的光：天光或太阳 */
+    window: { color: string; intensity: number }
+    /** 顶上那盏条形吊灯，朝下照 */
+    ceiling: { color: string; intensity: number }
+    /** 显示器照在桌面上的光 */
+    screen: { color: string; intensity: number }
+    /** 那块小红屏的光 */
+    meter: { color: string; intensity: number }
   }
-  /** 自发光强度 */
-  emissive: { screen: number; lamp: number; neon: number }
+  /** 自己发光的东西比原本亮多少倍。超过 1 的部分会晕开成光 */
+  glow: { screen: number; lamp: number; view: number; led: number; scope: number }
+  /** 猫、椅子、摆件这些不受灯光影响的像素画整体乘的颜色 */
+  sprite: string
 }
 
 /** 色板最多收多少个颜色，和 scene/pixel.ts 里的数组长度一致 */
 export const MAX_SWATCHES = 128
 
-/** 离灯近、会被灯照亮的物体。只有它们需要“被灯照亮”的颜色 */
-const NEAR_LAMP = new Set(['wall', 'wallTrim', 'floor', 'floorStripe', 'wood', 'woodDark', 'pillow', 'fabric', 'pot', 'rugBlob'])
-/** 窗外的光落得到的地方 */
-const IN_DAYLIGHT = new Set(['floor', 'floorStripe', 'pillow', 'rugBlob'])
-/** 不受光的像素画（显示器、墙上的画）和页面背景，直接用本色 */
-const UNLIT = new Set(['background', 'pillow', 'accent', 'plant', 'glow', 'screen', 'rugBlob'])
-
-/**
- * 像素风的色板不是手写的：场景里每个颜色在背光、侧光、受光三档下各是什么样，
- * 被灯照亮、被窗外的光照亮后又是什么样，算出来收在一起。
- * 画面上的颜色量化时正好能落回色板，每个面就是一块干净的纯色。
- */
-export function pixelPalette(mood: Mood): string[] {
-  const { hemi, fill, lamp, sun } = mood.lights
-  // 卡通材质里，光对颜色的作用就是乘上“光强 / π”
-  const ambient = new Color(hemi.sky).multiplyScalar(hemi.intensity / Math.PI)
-  const key = new Color(fill.color).multiplyScalar(fill.intensity / Math.PI)
-  const bulb = new Color(lamp.color).multiplyScalar(lamp.intensity / Math.PI)
-  const daylight = new Color(sun.color).multiplyScalar(sun.intensity / Math.PI)
-  const lit = ambient.clone().add(key)
-  const swatches: Color[] = []
-
-  const add = (color: Color) => {
-    const next = color.clone()
-    next.r = Math.min(1, next.r)
-    next.g = Math.min(1, next.g)
-    next.b = Math.min(1, next.b)
-    // 和已经收下的颜色很接近就不重复收
-    const near = swatches.some((seen) => Math.abs(seen.r - next.r) + Math.abs(seen.g - next.g) + Math.abs(seen.b - next.b) < 0.08)
-    if (!near) swatches.push(next)
-  }
-
-  for (const hex of mood.swatches) add(new Color(hex))
-  const sky = mood.sky
-  for (const hex of [sky.top, sky.bottom, sky.ground, sky.orb, sky.clouds, sky.hills, sky.city, sky.cityWindows]) {
-    if (hex) add(new Color(hex))
-  }
-
-  // 背光、侧光、受光
-  const levels = mood.tones.map((tone) => ambient.clone().add(key.clone().multiplyScalar(tone)))
-  const counted = new Set<string>()
-  for (const [name, value] of Object.entries(mood.colors)) {
-    for (const hex of Array.isArray(value) ? value : [value]) {
-      const albedo = new Color(hex)
-      // 同一个颜色出现在好几样东西上，三档明暗只算一次
-      if (!counted.has(hex)) {
-        counted.add(hex)
-        for (const level of levels) add(albedo.clone().multiply(level))
-      }
-      // 被灯照亮只取近、远两档：档数一多，交界处的抖动花纹会连成一片杂色
-      if (NEAR_LAMP.has(name)) {
-        for (const level of levels.slice(1)) {
-          for (const strength of [0.5, 1.5]) add(albedo.clone().multiply(level.clone().add(bulb.clone().multiplyScalar(strength))))
-        }
-      }
-      if (IN_DAYLIGHT.has(name)) add(albedo.clone().multiply(lit.clone().add(daylight)))
-      if (UNLIT.has(name)) add(albedo.clone())
-    }
-  }
-  return swatches.slice(0, MAX_SWATCHES).map((color) => `#${color.getHexString()}`)
+/** 黄昏那一套窗外：天顶是薰衣草紫，中间一条很亮的粉，往下压成紫红。楼是靛蓝色 */
+const DUSK_VIEW: View = {
+  sky: [
+    [2.52, '#8f95cc'],
+    [2.07, '#9a90cc'],
+    [1.96, '#c088ca'],
+    [1.87, '#ec80c8'],
+    [1.61, '#f583c8'],
+    [1.49, '#e07fc0'],
+    [1.36, '#bc74ba'],
+    [1.23, '#9668ae'],
+    [1.02, '#7a5ea4'],
+    [0.69, '#5c5498'],
+  ],
+  cloud: '#a4a4dc',
+  cloudDark: '#7c7fb8',
+  haze: '#d186c7',
+  tower: '#4c5194',
+  towerLine: '#5f579f',
+  towerDark: '#3e3f65',
+  block: '#485685',
+  blockDark: '#3a3f6c',
+  low: '#2f2e4e',
+  windowDark: '#3a3560',
+  windows: ['#c9b4f0', '#f0a0d0', '#e8ecff', '#8fd0f0'],
+  lit: 0.3,
+  signs: ['#ff6aa8', '#f0a888', '#a8e0f0', '#f6d08a', '#fff2f8'],
+  stars: 0,
+  orb: null,
+  moon: false,
 }
 
-export const moods: Record<MoodName, Mood> = {
-  // ---------- 像素风 ----------
-  // 主光从正上方偏前打下来：顶面最亮，正面居中，侧面最暗，每个物体正好三种颜色
-  pixelNight: {
-    label: '暖夜',
+const pixelAndManga: Record<'pixelDusk' | 'pixelNight' | 'pixelDay' | 'manga', Mood> = {
+  // ---------- 像素风：黄昏（默认）----------
+  // 屋里很暗，几乎都是剪影；亮的地方只有窗外、顶灯和屏幕
+  pixelDusk: {
+    label: '黄昏',
     style: 'pixel',
     lampOn: true,
-    tones: [0, 0.45, 1],
-    fog: { near: 40, far: 90 },
-    ink: '#15132a',
-    swatches: ['#ffffff'],
+    tones: [0, 0.2, 0.4, 0.55, 0.7, 0.82, 0.92, 1],
+    fog: { near: 60, far: 120 },
+    ink: '#0a0608',
+    line: 0.28,
+    fold: 0.1,
+    dim: 0.72,
     ui: {
-      bg: '#15132a',
-      ink: '#fff4d6',
-      paper: '#232047',
-      panelInk: '#fff4d6',
-      accent: '#ffcf5c',
-      panelAccent: '#ffcf5c',
-      onAccent: '#15132a',
+      bg: '#0b0707',
+      fg: '#f2e6d4',
+      panel: '#f6ead6',
+      panelFg: '#261a1c',
+      accent: '#f26aa8',
+      onAccent: '#ffffff',
+      panelAccent: '#b03868',
       hover: '#ffffff',
     },
     colors: {
-      background: '#15132a',
-      wall: '#f2e6c8',
-      wallTrim: '#f2e6c8',
-      floor: '#c98b5a',
-      floorStripe: '#b9784a',
-      wood: '#e3a565',
-      woodDark: '#8f5a35',
-      fabric: '#e8964f',
-      pillow: '#fff3dc',
-      accent: '#ffb547',
-      plant: '#6cc45a',
-      pot: '#e8964f',
-      screen: '#15132a',
-      glow: '#8ff3e6',
-      rug: '#fff3dc',
-      rugBlob: ['#e8964f', '#4a5aa8'],
-      metal: '#aeb6cc',
-      frame: '#8f5a35',
-      books: ['#ef6351', '#5b9bd5', '#f2c14e', '#6cc45a', '#a77bd6', '#fff3dc'],
-      cat: '#f0a05a',
+      background: '#0b0707',
+      wall: '#2a1a18',
+      wallSpeck: '#241614',
+      curtain: ['#1a0d0e', '#32161a', '#4a2226'],
+      floor: ['#5e342a', '#523026', '#66382c', '#4a2a22'],
+      floorSeam: '#1c0f0c',
+      rug: '#6a4436',
+      rugTrim: ['#3a2420', '#8c5a44', '#241612'],
+      wood: '#2e1c1a',
+      woodDark: '#1c100e',
+      woodTop: '#8a5638',
+      desk: '#84563c',
+      deskDark: '#2a1814',
+      metal: '#6a6a78',
+      frame: '#141014',
+      bed: '#4c3a3c',
+      bedLight: '#5e4a4a',
+      bedDark: '#1e1216',
+      cushion: '#22422f',
+      cushionDark: '#16301f',
+      chair: '#121116',
+      chairLight: '#26262e',
+      accent: '#c8384a',
+      plant: '#2c5a34',
+      plantDark: '#1c3c22',
+      plantLight: '#4a8a4c',
+      pot: '#4a3030',
+      flowers: ['#d8485a', '#f0ecec', '#e89ab8'],
+      screen: '#0e0c12',
+      glow: '#e8dcf4',
+      led: '#ff4a4a',
+      scope: '#c8f060',
+      cat: '#d8905c',
     },
-    sky: {
-      style: 'pixel',
-      stars: true,
-      top: '#0c1030',
-      bottom: '#27367a',
-      ground: '#0a0d24',
-      orb: '#fff3c4',
-      orbGlow: 'rgba(0, 0, 0, 0)',
-      clouds: null,
-      city: null,
-      cityWindows: '#ffe9a8',
-      hills: null,
-    },
+    view: DUSK_VIEW,
     lights: {
-      hemi: { sky: '#5a6ab8', ground: '#5a6ab8', intensity: 1.05 },
-      sun: { color: '#b8c4ff', intensity: 2.2, position: [1.2, 4.4, -8] },
-      fill: { color: '#b8c4ff', intensity: 2.3, position: [0, 8, 2] },
-      lamp: { color: '#ffb347', intensity: 9 },
-      monitor: { color: '#8ff3e6', intensity: 0 },
-      accents: [],
+      hemi: { sky: '#ffffff', ground: '#dcd4d0', intensity: 3.3 },
+      window: { color: '#c8a0f0', intensity: 1.2 },
+      ceiling: { color: '#ffd9a0', intensity: 5.5 },
+      screen: { color: '#efe2ff', intensity: 0.9 },
+      meter: { color: '#ff6a6a', intensity: 0.3 },
     },
-    emissive: { screen: 0, lamp: 0.6, neon: 0 },
+    glow: { screen: 1.15, lamp: 1.6, view: 1.25, led: 1.6, scope: 1.3 },
+    sprite: '#ffffff',
   },
 
+  // ---------- 像素风：夜晚 ----------
+  pixelNight: {
+    label: '夜晚',
+    style: 'pixel',
+    lampOn: true,
+    tones: [0, 0.2, 0.4, 0.55, 0.7, 0.82, 0.92, 1],
+    fog: { near: 60, far: 120 },
+    ink: '#04040a',
+    line: 0.28,
+    fold: 0.1,
+    dim: 0.6,
+    ui: {
+      bg: '#04050a',
+      fg: '#e8ecf8',
+      panel: '#eef0fa',
+      panelFg: '#141830',
+      accent: '#4ee8e0',
+      onAccent: '#062a28',
+      panelAccent: '#1a6c74',
+      hover: '#ffffff',
+    },
+    colors: {
+      background: '#04050a',
+      wall: '#1c1822',
+      wallSpeck: '#17141d',
+      curtain: ['#120e16', '#221826', '#2e2234'],
+      floor: ['#3e2c2c', '#362626', '#462e2c', '#302222'],
+      floorSeam: '#120c0e',
+      rug: '#3e3a58',
+      rugTrim: ['#201e32', '#5c587e', '#16142a'],
+      wood: '#221a1e',
+      woodDark: '#141014',
+      woodTop: '#6a5638',
+      desk: '#46322e',
+      deskDark: '#1e1416',
+      metal: '#5a5c70',
+      frame: '#0e0c12',
+      bed: '#38343e',
+      bedLight: '#46424c',
+      bedDark: '#14121a',
+      cushion: '#1c3430',
+      cushionDark: '#122420',
+      chair: '#0e0e14',
+      chairLight: '#20202a',
+      accent: '#a83046',
+      plant: '#234430',
+      plantDark: '#162c1e',
+      plantLight: '#3a6a40',
+      pot: '#3c2a30',
+      flowers: ['#c03c50', '#dcdce4', '#cc86a8'],
+      screen: '#0a0a10',
+      glow: '#dcdcf8',
+      led: '#ff4a4a',
+      scope: '#a8e060',
+      cat: '#c08458',
+    },
+    view: {
+      sky: [
+        [2.52, '#080a1e'],
+        [2.07, '#0c1030'],
+        [1.61, '#141a50'],
+        [1.04, '#20245c'],
+        [0.34, '#2a2864'],
+      ],
+      cloud: '#1c2250',
+      cloudDark: '#0a0c24',
+      haze: null,
+      tower: '#22264e',
+      towerLine: '#303462',
+      towerDark: '#161834',
+      block: '#1e2050',
+      blockDark: '#151638',
+      low: '#10102c',
+      windowDark: '#1c1e48',
+      windows: ['#ffe2a0', '#ffd0e0', '#a0f0f8', '#ffffff'],
+      lit: 0.6,
+      signs: ['#ff6aa8', '#f0a888', '#a8e0f0', '#f6e08a', '#fff2f8'],
+      stars: 90,
+      orb: ['#fff6d0', 0.74, 0.16],
+      moon: true,
+    },
+    lights: {
+      hemi: { sky: '#e8ecff', ground: '#b0aabc', intensity: 3.1 },
+      window: { color: '#8098e8', intensity: 0.9 },
+      ceiling: { color: '#ffd9a0', intensity: 5.5 },
+      screen: { color: '#e6e6ff', intensity: 0.9 },
+      meter: { color: '#ff6a6a', intensity: 0.3 },
+    },
+    glow: { screen: 1.2, lamp: 1.6, view: 1.25, led: 1.6, scope: 1.3 },
+    sprite: '#e8e8f4',
+  },
+
+  // ---------- 像素风：白天 ----------
+  // 顶灯关着，屋里的光全从窗外来
   pixelDay: {
-    label: '晴日',
+    label: '白天',
     style: 'pixel',
     lampOn: false,
-    tones: [0, 0.45, 1],
-    fog: { near: 40, far: 90 },
-    ink: '#2b1d2e',
-    swatches: ['#ffffff'],
+    tones: [0, 0.2, 0.4, 0.55, 0.7, 0.82, 0.92, 1],
+    fog: { near: 60, far: 120 },
+    ink: '#2a1c18',
+    line: 0.22,
+    fold: 0.08,
+    dim: 0.92,
     ui: {
-      bg: '#7fc3ec',
-      ink: '#2b1d2e',
-      paper: '#fff6dc',
-      panelInk: '#2b1d2e',
+      bg: '#f2e6d4',
+      fg: '#2d2a26',
+      panel: '#fffaf1',
+      panelFg: '#2d2a26',
       accent: '#e8734a',
+      onAccent: '#ffffff',
       panelAccent: '#b4532c',
-      onAccent: '#fff6dc',
-      hover: '#ffffff',
+      hover: '#e8734a',
     },
     colors: {
-      background: '#7fc3ec',
-      wall: '#fff3da',
-      wallTrim: '#fff3da',
-      floor: '#e6b877',
-      floorStripe: '#d9a866',
-      wood: '#e8b071',
-      woodDark: '#a86a3c',
-      fabric: '#8fd18a',
-      pillow: '#fffaf0',
-      accent: '#f28c4b',
-      plant: '#6cc45a',
-      pot: '#f28c4b',
-      screen: '#2b2f3a',
-      glow: '#8ff0e8',
-      rug: '#fffaf0',
-      rugBlob: ['#f28c4b', '#4a90d9'],
-      metal: '#c2c8d8',
-      frame: '#a86a3c',
-      books: ['#e8544a', '#4a8fd9', '#f5c542', '#6cc45a', '#9a6fd0', '#fffaf0'],
-      cat: '#f0a05a',
+      background: '#9fd4f0',
+      wall: '#6a5048',
+      wallSpeck: '#5e463e',
+      curtain: ['#3a1c1e', '#5e3034', '#7a4044'],
+      floor: ['#6a4a34', '#5e402c', '#745036', '#563a28'],
+      floorSeam: '#2e1e14',
+      rug: '#74503e',
+      rugTrim: ['#3e2a22', '#a07050', '#2a1a14'],
+      wood: '#3a2824',
+      woodDark: '#241614',
+      woodTop: '#8a6240',
+      desk: '#6a4a38',
+      deskDark: '#34201a',
+      metal: '#6a6a78',
+      frame: '#18141a',
+      bed: '#5e4c4c',
+      bedLight: '#6e5a58',
+      bedDark: '#261a1c',
+      cushion: '#2c4c38',
+      cushionDark: '#1e3828',
+      chair: '#16151a',
+      chairLight: '#2a2a32',
+      accent: '#c8384a',
+      plant: '#34663c',
+      plantDark: '#224a2a',
+      plantLight: '#589a58',
+      pot: '#563a38',
+      flowers: ['#d8485a', '#f0ecec', '#e89ab8'],
+      screen: '#0e0c12',
+      glow: '#e8dcf4',
+      led: '#ff4a4a',
+      scope: '#c8f060',
+      cat: '#d8905c',
     },
-    sky: {
-      style: 'pixel',
-      stars: false,
-      top: '#3d9ee8',
-      bottom: '#a8dcf5',
-      ground: '#7fbf5a',
-      orb: '#ffe45c',
-      orbGlow: 'rgba(0, 0, 0, 0)',
-      clouds: '#ffffff',
-      city: null,
-      cityWindows: '#ffffff',
-      hills: '#5aa84a',
-    },
-    lights: {
-      hemi: { sky: '#ffffff', ground: '#ffffff', intensity: 0.75 },
-      sun: { color: '#fff1cf', intensity: 5, position: [1.2, 4.4, -8] },
-      fill: { color: '#fff6e6', intensity: 2.39, position: [0, 8, 2] },
-      lamp: { color: '#ffb347', intensity: 8 },
-      monitor: { color: '#8ff3e6', intensity: 0 },
-      accents: [],
-    },
-    emissive: { screen: 0, lamp: 0.5, neon: 0 },
-  },
-
-  pixelNeon: {
-    label: '暗夜',
-    style: 'pixel',
-    lampOn: true,
-    tones: [0, 0.45, 1],
-    fog: { near: 40, far: 90 },
-    ink: '#07050f',
-    swatches: ['#ffffff'],
-    ui: {
-      bg: '#0d0a1e',
-      ink: '#ece9ff',
-      paper: '#1c1638',
-      panelInk: '#ece9ff',
-      accent: '#40f0e8',
-      panelAccent: '#40f0e8',
-      onAccent: '#062a28',
-      hover: '#ffffff',
-    },
-    colors: {
-      background: '#0d0a1e',
-      wall: '#4a4270',
-      wallTrim: '#6a5f9a',
-      floor: '#3a2a4a',
-      floorStripe: '#33243f',
-      wood: '#7a5aa0',
-      woodDark: '#3d2d5c',
-      fabric: '#4a3f78',
-      pillow: '#c94a9a',
-      accent: '#ff7ad9',
-      plant: '#3fae8a',
-      pot: '#c94a9a',
-      screen: '#0d0a1e',
-      glow: '#40f0e8',
-      rug: '#4a3f78',
-      rugBlob: ['#c94a9a', '#40f0e8'],
-      metal: '#8a8aa8',
-      frame: '#3d2d5c',
-      books: ['#40f0e8', '#ff3d9a', '#b388ff', '#ffd98a', '#ff7ad9', '#e8e8ff'],
-      cat: '#e8b04a',
-    },
-    sky: {
-      style: 'pixel',
-      stars: true,
-      top: '#070418',
-      bottom: '#1c1450',
-      ground: '#05030f',
-      orb: null,
-      orbGlow: 'rgba(0, 0, 0, 0)',
-      clouds: null,
-      city: '#120e2e',
-      cityWindows: '#ffd98a',
-      hills: null,
-    },
-    lights: {
-      hemi: { sky: '#8a6ad8', ground: '#8a6ad8', intensity: 1.25 },
-      sun: { color: '#7a5ad8', intensity: 1.2, position: [0.4, 6, -8] },
-      fill: { color: '#c0a0ff', intensity: 2.2, position: [0, 8, 2] },
-      lamp: { color: '#ffa04a', intensity: 8 },
-      monitor: { color: '#40f0e8', intensity: 3 },
-      accents: [
-        { color: '#ff2d9a', intensity: 3.5, position: [1.6, 0.12, -1.2], distance: 3 },
-        { color: '#30e8e0', intensity: 4, position: [-2.05, 2.0, -2.2], distance: 3 },
+    view: {
+      sky: [
+        [2.52, '#3d94e4'],
+        [1.79, '#62aef0'],
+        [1.17, '#98ccf6'],
+        [0.55, '#c8e4fa'],
+        [-0.07, '#e2f0fc'],
       ],
+      cloud: '#ffffff',
+      cloudDark: '#c4daf0',
+      haze: null,
+      tower: '#7c8cb8',
+      towerLine: '#94a2c8',
+      towerDark: '#6674a0',
+      block: '#94a2c4',
+      blockDark: '#7c88ae',
+      low: '#a8b4cc',
+      windowDark: '#5c6c98',
+      windows: ['#ffffff'],
+      lit: 0.03,
+      signs: ['#e8544a', '#f0a060', '#60c8e0', '#f0d080', '#ffffff'],
+      stars: 0,
+      orb: ['#fff8d8', 0.3, 0.1],
+      moon: false,
     },
-    emissive: { screen: 1.5, lamp: 0.6, neon: 2.5 },
+    lights: {
+      hemi: { sky: '#ffffff', ground: '#c0b0a0', intensity: 3.1 },
+      window: { color: '#fff0d8', intensity: 2.6 },
+      ceiling: { color: '#ffd9a0', intensity: 0 },
+      screen: { color: '#efe2ff', intensity: 0.6 },
+      meter: { color: '#ff6a6a', intensity: 0.2 },
+    },
+    glow: { screen: 1.15, lamp: 1.6, view: 1.3, led: 1.6, scope: 1.3 },
+    sprite: '#ffffff',
   },
 
-  // ---------- 漫画 ----------
+  // ---------- 漫画：黑白的夜 ----------
   manga: {
     label: '暖夜',
     style: 'toon',
     lampOn: true,
-    tones: [0, 0.25, 1],
-    fog: { near: 22, far: 60 },
+    tones: [0, 0.35, 0.7, 1],
+    fog: { near: 40, far: 90 },
     ink: '#141414',
-    swatches: [],
+    line: 0.4,
+    fold: 0.12,
+    dim: 0.8,
     ui: {
       bg: '#f6f3ea',
-      ink: '#141414',
-      paper: '#ffffff',
-      panelInk: '#141414',
+      fg: '#141414',
+      panel: '#ffffff',
+      panelFg: '#141414',
       accent: '#141414',
-      panelAccent: '#141414',
       onAccent: '#ffffff',
+      panelAccent: '#141414',
       hover: '#8a8a8a',
     },
     colors: {
       background: '#f6f3ea',
       wall: '#ffffff',
-      wallTrim: '#ffffff',
-      floor: '#f0f0f0',
-      floorStripe: '#e2e2e2',
-      wood: '#f7f7f7',
-      woodDark: '#9a9a9a',
-      fabric: '#ffffff',
-      pillow: '#dcdcdc',
-      accent: '#c4c4c4',
-      plant: '#8a8a8a',
-      pot: '#d0d0d0',
+      wallSpeck: '#f4f4f4',
+      curtain: ['#3a3a3a', '#8a8a8a', '#aaaaaa'],
+      floor: ['#e6e6e6', '#dedede', '#ececec', '#d8d8d8'],
+      floorSeam: '#9a9a9a',
+      rug: '#f0f0f0',
+      rugTrim: ['#8a8a8a', '#5a5a5a', '#3a3a3a'],
+      wood: '#f0f0f0',
+      woodDark: '#a0a0a0',
+      woodTop: '#5a5a5a',
+      desk: '#e4e4e4',
+      deskDark: '#8a8a8a',
+      metal: '#b0b0b0',
+      frame: '#2a2a2a',
+      bed: '#dcdcdc',
+      bedLight: '#c4c4c4',
+      bedDark: '#7a7a7a',
+      cushion: '#6a6a6a',
+      cushionDark: '#4a4a4a',
+      chair: '#1a1a1a',
+      chairLight: '#5a5a5a',
+      accent: '#3a3a3a',
+      plant: '#6a6a6a',
+      plantDark: '#3a3a3a',
+      plantLight: '#a8a8a8',
+      pot: '#8a8a8a',
+      flowers: ['#2a2a2a', '#ffffff', '#b0b0b0'],
       screen: '#ffffff',
       glow: '#ffffff',
-      rug: '#ffffff',
-      rugBlob: ['#a0a0a0', '#3a3a3a', '#a0a0a0'],
-      metal: '#b0b0b0',
-      frame: '#3a3a3a',
-      books: ['#ffffff', '#c4c4c4', '#8a8a8a', '#e6e6e6', '#a0a0a0', '#666666', '#d2d2d2'],
-      cat: '#d6d6d6',
+      led: '#1a1a1a',
+      scope: '#1a1a1a',
+      cat: '#c0c0c0',
     },
-    sky: {
-      style: 'ink',
-      stars: false,
-      top: '#a8a8a8',
-      bottom: '#e8e8e8',
-      ground: '#cfcfcf',
-      orb: '#ffffff',
-      orbGlow: 'rgba(0, 0, 0, 0)',
-      clouds: '#ffffff',
-      city: null,
-      cityWindows: '#ffffff',
-      hills: '#bdbdbd',
-    },
-    // 主光从观众这一侧打过来：朝前的面留白，侧面和左墙落进阴影，窗外的光在地上留下一块亮斑
-    lights: {
-      hemi: { sky: '#ffffff', ground: '#bdbdbd', intensity: 1.3 },
-      sun: { color: '#ffffff', intensity: 3.6, position: [1.2, 4.4, -8] },
-      fill: { color: '#ffffff', intensity: 2.8, position: [0, 2.5, 9] },
-      lamp: { color: '#ffffff', intensity: 3.5 },
-      monitor: { color: '#ffffff', intensity: 0 },
-      accents: [],
-    },
-    emissive: { screen: 0, lamp: 0.7, neon: 0 },
-  },
-
-  // ---------- 写实 ----------
-  cozyNight: {
-    label: '暖夜',
-    style: 'lit',
-    lampOn: true,
-    tones: [],
-    fog: { near: 13, far: 30 },
-    ink: '#141414',
-    swatches: [],
-    ui: {
-      bg: '#131b33',
-      ink: '#f3ecdf',
-      paper: '#f6efe2',
-      panelInk: '#1f2440',
-      accent: '#f0a04b',
-      panelAccent: '#b4571a',
-      onAccent: '#1f2440',
-      hover: '#f0a04b',
-    },
-    colors: {
-      background: '#131b33',
-      wall: '#2d3554',
-      wallTrim: '#e9e2d6',
-      floor: '#8a5a3c',
-      floorStripe: '#7c4f34',
-      wood: '#b97a44',
-      woodDark: '#74472a',
-      fabric: '#efe3cf',
-      pillow: '#f6ecdc',
-      accent: '#ffb347',
-      plant: '#4f8f5f',
-      pot: '#ddd6ca',
-      screen: '#1d2a33',
-      glow: '#9fe6e3',
-      rug: '#efe3d0',
-      rugBlob: ['#e8944a', '#33406b', '#e8944a'],
-      metal: '#9a9da8',
-      frame: '#c58a52',
-      books: ['#e8944a', '#7fa7d9', '#c9575a', '#6fae7a', '#e9d9a8', '#8d7bc4', '#f3ecdf'],
-      cat: '#e8853a',
-    },
-    sky: {
-      style: 'paint',
-      stars: false,
-      top: '#0e1738',
-      bottom: '#2b4180',
-      ground: '#0b1128',
-      orb: '#ffe9a8',
-      orbGlow: 'rgba(255, 233, 168, 0.35)',
-      clouds: '#8fa3d9',
-      city: null,
-      cityWindows: '#ffe9a8',
-      hills: null,
-    },
-    lights: {
-      hemi: { sky: '#7c8bd0', ground: '#2a2030', intensity: 0.9 },
-      sun: { color: '#a9bdff', intensity: 2.4, position: [0.4, 6, -8] },
-      fill: { color: '#8f9fd8', intensity: 0.55, position: [4, 6, 6] },
-      lamp: { color: '#ffb060', intensity: 16 },
-      monitor: { color: '#8fe3e6', intensity: 3 },
-      accents: [],
-    },
-    emissive: { screen: 1.1, lamp: 1.6, neon: 0 },
-  },
-
-  sunnyDay: {
-    label: '晴日',
-    style: 'lit',
-    lampOn: false,
-    tones: [],
-    fog: { near: 13, far: 30 },
-    ink: '#141414',
-    swatches: [],
-    ui: {
-      bg: '#f3e6d4',
-      ink: '#2d2a26',
-      paper: '#fffaf1',
-      panelInk: '#2d2a26',
-      accent: '#c86f45',
-      panelAccent: '#b4532c',
-      onAccent: '#fff8ef',
-      hover: '#c86f45',
-    },
-    colors: {
-      background: '#f3e6d4',
-      wall: '#f6efe0',
-      wallTrim: '#e6d6bf',
-      floor: '#e2c089',
-      floorStripe: '#d6b37a',
-      wood: '#d9ab6a',
-      woodDark: '#b98a4e',
-      fabric: '#a9c29b',
-      pillow: '#f3ead6',
-      accent: '#d98a5f',
-      plant: '#6fae7a',
-      pot: '#d9825a',
-      screen: '#2b2f33',
-      glow: '#bfe9ff',
-      rug: '#dcae78',
-      rugBlob: ['#cf9a5e', '#cf9a5e', '#cf9a5e'],
-      metal: '#c9c9c9',
-      frame: '#d9ab6a',
-      books: ['#d98a5f', '#8fb3d9', '#c9575a', '#6fae7a', '#e9d9a8', '#8d7bc4', '#f3ead6'],
-      cat: '#e8853a',
-    },
-    sky: {
-      style: 'paint',
-      stars: false,
-      top: '#7fc3ec',
-      bottom: '#cfeaf7',
-      ground: '#b9d9a6',
-      orb: '#fff3b0',
-      orbGlow: 'rgba(255, 243, 176, 0.45)',
-      clouds: '#ffffff',
-      city: null,
-      cityWindows: '#fff3b0',
-      hills: '#a8cfa0',
-    },
-    lights: {
-      hemi: { sky: '#ffffff', ground: '#d9c7a8', intensity: 2.0 },
-      sun: { color: '#fff1cf', intensity: 6, position: [1.2, 4.4, -8] },
-      fill: { color: '#fff6e6', intensity: 0.9, position: [4, 6, 6] },
-      lamp: { color: '#ffb060', intensity: 10 },
-      monitor: { color: '#8fe3e6', intensity: 0 },
-      accents: [],
-    },
-    emissive: { screen: 0, lamp: 1.2, neon: 0 },
-  },
-
-  darkStudio: {
-    label: '暗夜',
-    style: 'lit',
-    lampOn: true,
-    tones: [],
-    fog: { near: 13, far: 30 },
-    ink: '#141414',
-    swatches: [],
-    ui: {
-      bg: '#0c0c12',
-      ink: '#ece9f3',
-      paper: '#1c1c27',
-      panelInk: '#ece9f3',
-      accent: '#4de9e0',
-      panelAccent: '#4de9e0',
-      onAccent: '#062a28',
-      hover: '#4de9e0',
-    },
-    colors: {
-      background: '#0c0c12',
-      wall: '#22222e',
-      wallTrim: '#3a3a4a',
-      floor: '#3a2721',
-      floorStripe: '#32201b',
-      wood: '#9a6238',
-      woodDark: '#4a3324',
-      fabric: '#3d3d4c',
-      pillow: '#b3366b',
-      accent: '#ff9a3c',
-      plant: '#3f8f6b',
-      pot: '#343442',
-      screen: '#0f1a1c',
-      glow: '#38e8e0',
-      rug: '#4a2570',
-      rugBlob: ['#6a3398', '#6a3398', '#6a3398'],
-      metal: '#7a7a88',
-      frame: '#3d3d4c',
-      books: ['#38e8e0', '#ff2d9a', '#ff9a3c', '#4a7bd9', '#8d7bc4', '#ece9f3', '#4a9a6a'],
-      cat: '#d8a05a',
-    },
-    sky: {
-      style: 'paint',
-      stars: false,
-      top: '#070a18',
-      bottom: '#1c2750',
-      ground: '#0a0d1a',
-      orb: null,
-      orbGlow: 'rgba(0, 0, 0, 0)',
-      clouds: null,
-      city: '#0e1226',
-      cityWindows: '#ffd98a',
-      hills: null,
-    },
-    lights: {
-      hemi: { sky: '#4a5288', ground: '#1a1020', intensity: 0.6 },
-      sun: { color: '#5a6ab0', intensity: 0.8, position: [0.4, 6, -8] },
-      fill: { color: '#6a6a9a', intensity: 0.3, position: [4, 6, 6] },
-      lamp: { color: '#ffa04a', intensity: 14 },
-      monitor: { color: '#40f0e8', intensity: 4 },
-      accents: [
-        { color: '#ff2d9a', intensity: 3.5, position: [1.6, 0.12, -1.2], distance: 3 },
-        { color: '#30e8e0', intensity: 4, position: [-2.05, 2.0, -2.2], distance: 3 },
+    view: {
+      sky: [
+        [2.52, '#8a8a8a'],
+        [2.07, '#a2a2a2'],
+        [1.61, '#c8c8c8'],
+        [1.04, '#b0b0b0'],
+        [0.34, '#8e8e8e'],
       ],
+      cloud: '#d8d8d8',
+      cloudDark: '#7a7a7a',
+      haze: null,
+      tower: '#5a5a5a',
+      towerLine: '#7a7a7a',
+      towerDark: '#3e3e3e',
+      block: '#8e8e8e',
+      blockDark: '#6c6c6c',
+      low: '#3a3a3a',
+      windowDark: '#2a2a2a',
+      windows: ['#ffffff'],
+      lit: 0.5,
+      signs: ['#ffffff', '#ffffff', '#ffffff', '#ffffff', '#ffffff'],
+      stars: 0,
+      orb: ['#ffffff', 0.74, 0.16],
+      moon: true,
     },
-    emissive: { screen: 1.8, lamp: 1.6, neon: 3 },
+    lights: {
+      hemi: { sky: '#ffffff', ground: '#bdbdbd', intensity: 3.4 },
+      window: { color: '#ffffff', intensity: 1.6 },
+      ceiling: { color: '#ffffff', intensity: 5.5 },
+      screen: { color: '#ffffff', intensity: 0 },
+      meter: { color: '#ffffff', intensity: 0 },
+    },
+    glow: { screen: 1, lamp: 1, view: 1, led: 1, scope: 1 },
+    sprite: '#ffffff',
   },
+}
+
+/** 写实的三套直接用像素风的配色，只是改成平滑着色 */
+const smooth = (mood: Mood, label: string): Mood => ({
+  ...mood,
+  label,
+  style: 'lit',
+  tones: [],
+  fog: { near: 40, far: 100 },
+  ink: '#141414',
+})
+export const moods: Record<MoodName, Mood> = {
+  ...pixelAndManga,
+  litDusk: smooth(pixelAndManga.pixelDusk, '黄昏'),
+  litNight: smooth(pixelAndManga.pixelNight, '夜晚'),
+  litDay: smooth(pixelAndManga.pixelDay, '白天'),
 }

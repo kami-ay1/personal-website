@@ -3,18 +3,18 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import './style.css'
 import { things, type Reaction, type Thing } from './content'
 import { InkPipeline } from './scene/ink'
-import { looks, moods, pixelPalette, type Mood, type MoodName, type PaletteName, type StyleName } from './scene/palette'
-import { HOVER_LAYER, PixelPipeline } from './scene/pixel'
-import { ROOM_BOUNDS, buildRoom, type Interactive, type RoomBuild } from './scene/room'
+import { looks, MAX_SWATCHES, moods, type Mood, type MoodName, type PaletteName, type StyleName } from './scene/palette'
+import { HOVER_LAYER, PixelPipeline, clusterColors } from './scene/pixel'
+import { PICK_LAYER, STAGE, buildRoom, type Grid, type Interactive, type RoomBuild, type Snapped } from './scene/room'
 
 function el<T extends HTMLElement>(selector: string) {
   return document.querySelector<T>(selector)!
 }
 
 const canvasHost = el('#app')
-const titleblock = el('.titleblock')
 const heading = el('h1')
 const tooltip = el('#tooltip')
+const hint = el('.hint')
 const dialog = el('#dialog')
 const dialogName = el('#dialog .name')
 const dialogText = el('#dialog .text')
@@ -35,8 +35,15 @@ const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').match
 const PANEL_WIDTH = 320
 /** 窄屏断点，与 style.css 的 media query 一致 */
 const NARROW = 720
-/** 低分辨率画面大约多高（像素）。越小色块越大 */
-const PIXEL_HEIGHT = 240
+/** 镜头：像一支长焦，视角很窄，所以墙是平的、近处的东西不会大出一截；只往下俯一点点 */
+const LENS = { fov: 8, tilt: 6 }
+/**
+ * 默认一屏能看到多大（米）：宽屏时高度不变、两边多露出墙；窄屏时保住宽度。
+ * 最多拉到 1.35 倍高，面板开着的时候整间房（连右边的搁板）也收得进留白的那一段
+ */
+const FRAME = { height: 2.7, minWidth: 4.8 }
+/** 不是像素风时，贴图按每米多少格来画 */
+const FLAT_GRID = 110
 
 const renderer = new THREE.WebGLRenderer({ antialias: true })
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
@@ -46,120 +53,106 @@ renderer.toneMappingExposure = 1.1
 canvasHost.appendChild(renderer.domElement)
 
 const scene = new THREE.Scene()
-scene.fog = new THREE.Fog('#000000', 13, 30)
 
-const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 100)
+const camera = new THREE.PerspectiveCamera(LENS.fov, 1, 0.3, 80)
+/** 取色和量像素疏密用的相机：永远架在默认机位上，不跟着用户拖动 */
+const probe = new THREE.PerspectiveCamera(LENS.fov, 1, 0.3, 80)
 
 const controls = new OrbitControls(camera, renderer.domElement)
 controls.enableDamping = true
 controls.dampingFactor = 0.08
-controls.enablePan = false
-controls.minDistance = 1.5
-// 只能从敞开的前侧和右侧看，不会绕到墙后面去
-controls.minPolarAngle = 0.3
-controls.maxPolarAngle = 1.45
-controls.minAzimuthAngle = -0.4
-controls.maxAzimuthAngle = 1.3
+controls.rotateSpeed = 0.35
+controls.zoomSpeed = 0.7
+controls.panSpeed = 0.8
+// 鼠标右键平移；触屏上单指平移、双指缩放，因为竖着的屏幕一次看不全房间
+controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }
+if (window.matchMedia('(pointer: coarse)').matches) controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN }
 
 // ---------- 相机取景 ----------
-
-// 默认机位：从右前上方看向房间中心
-const HOME_TARGET = new THREE.Vector3(0.1, 0.95, -0.15)
-const HOME_DIR = new THREE.Vector3(0.58, 0.46, 0.68).normalize()
 
 interface Pose {
   pos: THREE.Vector3
   target: THREE.Vector3
+  distance: number
 }
 
-/** 以 dir 为观察方向时，画面朝右和朝上的世界方向 */
-function screenAxes(dir: THREE.Vector3) {
-  const forward = dir.clone().negate()
-  const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize()
-  const up = new THREE.Vector3().crossVectors(right, forward).normalize()
-  return { right, up }
-}
-
-/** 从默认机位看过去，房间在画面里的宽高比。用来比较两种取景区域哪边能把房间放得更大 */
-const ROOM_ASPECT = 1.25
-
-interface Region {
-  x: number
-  y: number
-  w: number
-  h: number
-}
-
-/** 这个区域能把房间放到多大 */
-function roomScale(region: Region) {
-  return Math.min(region.w / ROOM_ASPECT, region.h)
+/** 画面里没被导览面板挡住的那一段有多宽（CSS 像素） */
+function freeWidth() {
+  const width = canvasHost.clientWidth
+  return panel.hidden || width <= NARROW ? width : width - PANEL_WIDTH - 34
 }
 
 /**
- * 画面里留给 3D 房间的区域（像素）。
- * 房间放在标题块的右边，或者标题块的下面，哪边放得更大用哪边；右边还要让开展开时的导览面板。
+ * 默认一屏能看到多大（米）。
+ * 面板展开时画面变窄，就把镜头拉远一点，房间主体才不会被面板挡住。
  */
-function freeRegion(): Region {
-  const width = window.innerWidth
-  const height = window.innerHeight
-  const side = 24
-  const bottom = side + 60
-  // 窄屏时导览面板贴在底部，不占右边的宽度
-  const panelSpace = panel.hidden || width <= NARROW ? 0 : PANEL_WIDTH + side * 2
-  // 特写时标题块是透明的，不用让开
-  const block = focused ? DOMRect.fromRect({ x: 0, y: 0, width: 0, height: 0 }) : titleblock.getBoundingClientRect()
-  const beside = { x: block.right + side, y: side, w: width - panelSpace - side - (block.right + side), h: height - side - bottom }
-  const below = { x: side, y: block.bottom + side, w: width - panelSpace - side * 2, h: height - bottom - (block.bottom + side) }
-  if (beside.w >= 320 && roomScale(beside) >= roomScale(below)) return beside
-  return below
+function frameSize() {
+  const width = canvasHost.clientWidth
+  const height = canvasHost.clientHeight
+  const free = freeWidth()
+  const frameHeight = THREE.MathUtils.clamp((FRAME.minWidth * height) / free, FRAME.height, FRAME.height * 1.35)
+  return { height: frameHeight, width: (frameHeight * width) / height, freeWidth: (frameHeight * free) / height }
 }
 
-/** 注视点默认在屏幕中心。这里算出把注视点挪到留白区域中心所需的世界坐标偏移 */
-function regionOffset(dir: THREE.Vector3, distance: number) {
-  const region = freeRegion()
-  const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.aspect
-  // 注视点所在深度上，一个像素对应的世界长度
-  const unit = (2 * tanH * distance) / window.innerWidth
-  const toRight = window.innerWidth / 2 - (region.x + region.w / 2)
-  const toUp = region.y + region.h / 2 - window.innerHeight / 2
-  const { right, up } = screenAxes(dir)
-  return right.multiplyScalar(toRight * unit).add(up.multiplyScalar(toUp * unit))
-}
-
-/** 全景机位：整间房（含墙体）刚好落进留白区域 */
+/** 全景机位：正对着墙往下俯一点，画面上沿正好是墙顶，房间主体落在留白区域正中 */
 function overviewPose(): Pose {
-  const region = freeRegion()
-  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)
-  const tanH = tanV * camera.aspect
-  const { right, up } = screenAxes(HOME_DIR)
-  let distance = 6
-  const v = new THREE.Vector3()
-  for (let i = 0; i < 8; i++) {
-    v.set(i & 1 ? ROOM_BOUNDS.max.x : ROOM_BOUNDS.min.x, i & 2 ? ROOM_BOUNDS.max.y : ROOM_BOUNDS.min.y, i & 4 ? ROOM_BOUNDS.max.z : ROOM_BOUNDS.min.z)
-    v.sub(HOME_TARGET)
-    const along = v.dot(HOME_DIR)
-    distance = Math.max(
-      distance,
-      along + (Math.abs(v.dot(right)) * window.innerWidth) / (tanH * region.w),
-      along + (Math.abs(v.dot(up)) * window.innerHeight) / (tanV * region.h),
-    )
-  }
-  const target = HOME_TARGET.clone().add(regionOffset(HOME_DIR, distance))
-  return { pos: target.clone().addScaledVector(HOME_DIR, distance), target }
+  const theta = THREE.MathUtils.degToRad(LENS.tilt)
+  const half = THREE.MathUtils.degToRad(LENS.fov) / 2
+  const frame = frameSize()
+  const distance = frame.height / (2 * Math.tan(half))
+  // 画面中心比留白区域的中心偏右，所以注视点往左挪；挪的时候以房间主体的中点为准
+  const target = new THREE.Vector3((STAGE.x0 + STAGE.x1) / 2 - (frame.width - frame.freeWidth) / 2, 0, 0)
+  target.y = STAGE.top + distance * Math.cos(theta) * Math.tan(theta - half) - distance * Math.sin(theta)
+  const pos = target.clone().add(new THREE.Vector3(0, Math.sin(theta), Math.cos(theta)).multiplyScalar(distance))
+  return { pos, target, distance }
 }
 
-/** 特写机位：保持当前的观察方向，镜头推近到某件家具，并把它放在留白区域中央 */
+/** 这台相机取景时，房间主体要放在离画面左边多远（CSS 像素） */
+function freeCenter() {
+  return freeWidth() / 2
+}
+
+/** 特写机位：保持现在的观察方向，镜头推近到某件东西，并把它放在留白区域中央 */
 function focusPose(entry: Interactive): Pose {
   room.group.updateMatrixWorld(true)
   const box = new THREE.Box3().setFromObject(entry.object)
-  const center = box.getCenter(new THREE.Vector3())
   const size = box.getSize(new THREE.Vector3())
-  center.y = Math.max(center.y, 0.7)
-  const radius = Math.max(size.x, size.y, size.z) / 2
+  const center = box.getCenter(new THREE.Vector3())
+  // 墙和地板大得没有边，就取房间中间那一段
+  if (size.x > 20) {
+    center.set(0, 1.15, 0.5)
+    size.set(4.8, 2.3, 1.1)
+  }
+  const width = canvasHost.clientWidth
+  const height = canvasHost.clientHeight
+  const half = THREE.MathUtils.degToRad(LENS.fov) / 2
+  const tanV = Math.tan(half)
+  const tanH = tanV * (width / height)
+  const fill = 0.6
+  const fit = Math.max(size.y / (2 * tanV * fill), (size.x * width) / (2 * tanH * fill * freeWidth()))
+  // 最近只推到 1.3 米；最远不超过全景机位的八成，墙和地板这两样“没有边”的东西才看得全
+  const distance = THREE.MathUtils.clamp(Math.max(fit, center.z + 1.1), 1.3, overviewPose().distance * 0.8)
   const dir = camera.position.clone().sub(controls.target).normalize()
-  const distance = THREE.MathUtils.clamp(radius * 3.4 + 0.8, 2.4, 5.5)
-  const target = center.add(regionOffset(dir, distance))
-  return { pos: target.clone().addScaledVector(dir, distance), target }
+  const forward = dir.clone().negate()
+  const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize()
+  // 注视点所在深度上，一个像素对应的世界长度
+  const unit = (2 * tanH * distance) / width
+  const target = center.clone()
+  target.y = Math.max(center.y, 0.55)
+  // 画面中心在留白区域中心的右边，所以往右挪
+  target.addScaledVector(right, (width / 2 - freeCenter()) * unit)
+  return { pos: target.clone().addScaledVector(dir, distance), target, distance }
+}
+
+/** 镜头能活动的范围：全景时只许小幅转动（看看侧面），特写时放宽一些 */
+function applyLimits(distance: number) {
+  const theta = Math.PI / 2 - THREE.MathUtils.degToRad(LENS.tilt)
+  controls.minDistance = distance * 0.4
+  controls.maxDistance = distance * 1.3
+  controls.minPolarAngle = theta - 0.12
+  controls.maxPolarAngle = theta + 0.07
+  controls.minAzimuthAngle = focused ? -0.5 : -0.17
+  controls.maxAzimuthAngle = focused ? 0.5 : 0.17
 }
 
 interface CameraTween {
@@ -174,6 +167,7 @@ let tween: CameraTween | null = null
 
 /** 把镜头挪到某个机位。duration 为 0（或系统要求减少动效）时直接切过去 */
 function goTo(pose: Pose, duration: number) {
+  applyLimits(pose.distance)
   if (duration <= 0 || reduceMotion) {
     tween = null
     camera.position.copy(pose.pos)
@@ -191,22 +185,126 @@ function goTo(pose: Pose, duration: number) {
 }
 
 let focused = false
+let focusEntry: Interactive | null = null
+/** 进板块之前导览面板是不是开着的，回去时恢复成那样 */
+let panelWasOpen = false
+
+const HINT = '拖动左右看 · 滚轮缩放 · 房间里的东西都能点'
+const HINT_FOCUS = '拖动看看四周 · 滚轮缩放 · 按 Esc 或点“返回全景”回去'
 
 function backToOverview() {
   focused = false
+  focusEntry = null
+  hint.textContent = HINT
+  setHovered(null)
   document.body.classList.remove('is-focused')
   showOverview()
+  // 面板原本是收着的，说明是直接点了房间里的东西进来的，回去时也收起来
+  showPanel(panelWasOpen)
   goTo(overviewPose(), 900)
+}
+
+// ---------- 像素疏密 ----------
+
+/**
+ * 默认视角下，画面上每米有多少个像素。贴图照着它来画，墙上的东西就刚好一格对一个画面像素。
+ * 面板开合会让镜头推近拉远，所以永远按“面板收起”时的机位来量，贴图不用跟着重画。
+ */
+function gridPose(): Pose {
+  const theta = THREE.MathUtils.degToRad(LENS.tilt)
+  const half = THREE.MathUtils.degToRad(LENS.fov) / 2
+  const width = canvasHost.clientWidth
+  const height = canvasHost.clientHeight
+  const frameHeight = Math.max(FRAME.height, (FRAME.minWidth * height) / width)
+  const distance = frameHeight / (2 * Math.tan(half))
+  const target = new THREE.Vector3((STAGE.x0 + STAGE.x1) / 2, 0, 0)
+  target.y = STAGE.top + distance * Math.cos(theta) * Math.tan(theta - half) - distance * Math.sin(theta)
+  const pos = target.clone().add(new THREE.Vector3(0, Math.sin(theta), Math.cos(theta)).multiplyScalar(distance))
+  return { pos, target, distance }
+}
+
+function flatGrid(): Grid {
+  return {
+    wall: FLAT_GRID,
+    wallY: FLAT_GRID,
+    floor: FLAT_GRID / 2,
+    at: () => FLAT_GRID,
+    snapRect: (x0, y0, x1, y1) => ({
+      x: x0,
+      y: y0,
+      w: x1 - x0,
+      h: y1 - y0,
+      pw: Math.max(1, Math.round((x1 - x0) * FLAT_GRID)),
+      ph: Math.max(1, Math.round((y1 - y0) * FLAT_GRID)),
+    }),
+  }
+}
+
+function measureGrid(): Grid {
+  if (mood.style !== 'pixel' || !pixels) return flatGrid()
+  const { w, h } = pixels.size
+  const origin = pixels.origin
+  const home = gridPose()
+  probe.aspect = canvasHost.clientWidth / canvasHost.clientHeight
+  probe.updateProjectionMatrix()
+  probe.position.copy(home.pos)
+  probe.lookAt(home.target)
+  probe.updateMatrixWorld()
+
+  const v = new THREE.Vector3()
+  const project = (x: number, y: number, z: number) => {
+    v.set(x, y, z).project(probe)
+    return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h }
+  }
+  const perMetre = (a: number[], b: number[]) => {
+    const p = project(a[0], a[1], a[2])
+    const q = project(b[0], b[1], b[2])
+    return Math.hypot(q.x - p.x, q.y - p.y)
+  }
+  const ray = new THREE.Raycaster()
+  const ndc = new THREE.Vector2()
+  /** 画面上的一个像素格点，落在离墙 depth 米的那一层上的哪一点 */
+  const back = (x: number, y: number, depth: number) => {
+    ndc.set((x / w) * 2 - 1, 1 - (y / h) * 2)
+    ray.setFromCamera(ndc, probe)
+    const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -depth)
+    return ray.ray.intersectPlane(plane, new THREE.Vector3()) ?? new THREE.Vector3()
+  }
+  return {
+    wall: perMetre([0, 1.2, 0], [1, 1.2, 0]),
+    wallY: perMetre([0, 0.6, 0], [0, 1.8, 0]) / 1.2,
+    floor: perMetre([0, 0, 0.35], [0, 0, 1.35]),
+    at: (z: number) => perMetre([0, 0.8, z], [1, 0.8, z]),
+    snapRect: (x0, y0, x1, y1, depth = 0): Snapped => {
+      const a = project(x0, y1, depth)
+      const b = project(x1, y0, depth)
+      const ax = Math.round(a.x - origin.x) + origin.x
+      const ay = Math.round(a.y - origin.y) + origin.y
+      const bx = Math.round(b.x - origin.x) + origin.x
+      const by = Math.round(b.y - origin.y) + origin.y
+      const topLeft = back(ax, ay, depth)
+      const bottomRight = back(bx, by, depth)
+      return {
+        x: topLeft.x,
+        y: bottomRight.y,
+        w: bottomRight.x - topLeft.x,
+        h: topLeft.y - bottomRight.y,
+        pw: Math.max(1, Math.round(bx - ax)),
+        ph: Math.max(1, Math.round(by - ay)),
+      }
+    },
+  }
 }
 
 // ---------- 场景 ----------
 
 let room!: RoomBuild
-let mood: Mood = moods.pixelDay
-let moodName: MoodName = 'pixelDay'
+let roomGrid: Grid = flatGrid()
+let mood: Mood = moods.pixelDusk
+let moodName: MoodName = 'pixelDusk'
 let style: StyleName = 'pixel'
-// 默认进像素风的晴日：最亮、细节最清楚
-let palette: PaletteName = 'day'
+// 默认进像素风的黄昏：屋里有灯、窗外有城市
+let palette: PaletteName = 'dusk'
 
 // 悬停时给物件套一个线框（像素风不用它，像素风在后期里沿轮廓描边）。
 // 它单独放在一个场景里，最后叠画到画面上：不会被家具挡住，也不会被当成房间的一部分
@@ -222,11 +320,42 @@ overlay.add(outline)
 let ink: InkPipeline | null = null
 let pixels: PixelPipeline | null = null
 
-/** 让后期管线的画布和页面画布一样大（按实际像素算，含像素比） */
 function fitPost() {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2())
   ink?.setSize(size.x, size.y)
-  pixels?.setSize(size.x, size.y)
+  pixels?.setSize(canvasHost.clientWidth, canvasHost.clientHeight, renderer.getPixelRatio())
+}
+
+/** 把默认机位那一帧里的颜色聚类成色板。换配色、开关灯之后都要重新取一次 */
+function refreshPalette() {
+  if (mood.style !== 'pixel' || !pixels || !room) return
+  const bytes = pixels.capture(renderer, scene, probe)
+  if (bytes) pixels.setSwatches(clusterColors(bytes, MAX_SWATCHES))
+}
+
+function placeProbe() {
+  const home = gridPose()
+  probe.aspect = canvasHost.clientWidth / canvasHost.clientHeight
+  probe.updateProjectionMatrix()
+  probe.position.copy(home.pos)
+  probe.lookAt(home.target)
+  probe.updateMatrixWorld()
+}
+
+/** 按当前的网格疏密重新搭房间，灯的开关状态保持不变 */
+function rebuildRoom() {
+  const lamp = room?.lampOn ?? mood.lampOn
+  if (room) {
+    scene.remove(room.group)
+    room.dispose()
+  }
+  setHovered(null)
+  roomGrid = measureGrid()
+  room = buildRoom(mood, roomGrid)
+  room.setLamp(lamp)
+  scene.add(room.group)
+  if (focused && focusEntry) goTo(focusPose(focusEntry), 0)
+  refreshPalette()
 }
 
 function applyLook() {
@@ -234,12 +363,8 @@ function applyLook() {
   mood = moods[moodName]
   settleAll()
   setHovered(null)
-  if (room) {
-    scene.remove(room.group)
-    room.dispose()
-  }
-  room = buildRoom(mood)
-  scene.add(room.group)
+  if (mood.style === 'pixel') pixels ??= new PixelPipeline()
+  fitPost()
   scene.background = new THREE.Color(mood.colors.background)
   scene.fog = new THREE.Fog(mood.colors.background, mood.fog.near, mood.fog.far)
   outline.material.color.set(mood.ui.hover)
@@ -247,20 +372,30 @@ function applyLook() {
     ink ??= new InkPipeline(renderer.getPixelRatio())
     ink.setView(camera.near, camera.far)
   }
-  if (mood.style === 'pixel') {
-    pixels ??= new PixelPipeline(PIXEL_HEIGHT)
-    pixels.setSwatches(pixelPalette(mood))
-    pixels.setInk(mood.ink, mood.ui.hover, mood.ui.accent)
+  if (mood.style === 'pixel' && pixels) {
+    pixels.setInk(mood.ink, mood.ui.hover, mood.ui.accent, mood.line, mood.fold)
     pixels.setView(camera.near, camera.far)
   }
-  fitPost()
+  // 换了样子就回到全景
+  if (focused) {
+    focused = false
+    focusEntry = null
+    hint.textContent = HINT
+    document.body.classList.remove('is-focused')
+    showOverview()
+    showPanel(panelWasOpen)
+  }
+  placeProbe()
+  rebuildRoom()
+  goTo(overviewPose(), 0)
+
   document.body.classList.toggle('is-pixel', mood.style === 'pixel')
 
   const root = document.documentElement.style
   root.setProperty('--bg', mood.ui.bg)
-  root.setProperty('--ink', mood.ui.ink)
-  root.setProperty('--paper', mood.ui.paper)
-  root.setProperty('--panel-ink', mood.ui.panelInk)
+  root.setProperty('--fg', mood.ui.fg)
+  root.setProperty('--panel', mood.ui.panel)
+  root.setProperty('--panel-fg', mood.ui.panelFg)
   root.setProperty('--accent', mood.ui.accent)
   root.setProperty('--panel-accent', mood.ui.panelAccent)
   root.setProperty('--on-accent', mood.ui.onAccent)
@@ -270,17 +405,34 @@ function applyLook() {
   for (const button of paletteButtons) {
     button.setAttribute('aria-pressed', String(button.dataset.palette === palette))
   }
-  // 漫画只有黑白一套，配色选哪个都一样，这一组就先变灰
+  // 漫画只有黑白一套，天色选哪个都一样，这一组就先变灰
   palettes.setAttribute('aria-disabled', String(style === 'toon'))
   renderHeading()
 }
 
+let rebuildTimer = 0
+
 function resize() {
-  camera.aspect = window.innerWidth / window.innerHeight
+  const width = canvasHost.clientWidth
+  const height = canvasHost.clientHeight
+  camera.aspect = width / height
   camera.updateProjectionMatrix()
-  renderer.setSize(window.innerWidth, window.innerHeight)
+  // 拖到清晰度不同的屏幕上时，像素比会变
+  const ratio = Math.min(window.devicePixelRatio, 2)
+  if (ratio !== renderer.getPixelRatio()) renderer.setPixelRatio(ratio)
+  renderer.setSize(width, height)
   fitPost()
+  placeProbe()
+  applyLimits(overviewPose().distance)
   if (!focused) goTo(overviewPose(), 0)
+  // 画面像素的疏密变了（换了清晰度不同的屏幕），贴图要重画才对得上格子。等窗口不再变了再做
+  window.clearTimeout(rebuildTimer)
+  rebuildTimer = window.setTimeout(() => {
+    if (!room) return
+    const grid = measureGrid()
+    if (Math.abs(grid.wall / roomGrid.wall - 1) < 0.05 && Math.abs(grid.floor / roomGrid.floor - 1) < 0.08) return
+    rebuildRoom()
+  }, 240)
 }
 
 // ---------- 标题 ----------
@@ -305,7 +457,8 @@ function renderHeading() {
   small.height = 16
   g.font = font
   g.textBaseline = 'top'
-  g.fillStyle = getComputedStyle(heading).color
+  // 文字颜色有半秒的过渡动画，刚换配色时算出来的还是旧颜色，所以直接读变量
+  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--fg').trim()
   g.fillText(HEADING, 1, 2)
 
   // 点阵字体的像素要么全透明要么全实；有半透明的像素就说明它是抗锯齿画出来的
@@ -331,7 +484,7 @@ function renderHeading() {
 // ---------- 小动画 ----------
 
 /** 点一下之后会动起来的那几种反应 */
-const ANIMATED = new Set<Reaction>(['jump', 'squash', 'spin', 'wiggle', 'drawer', 'purr'])
+const ANIMATED = new Set<Reaction>(['jump', 'squash', 'wiggle', 'drawer', 'purr'])
 
 interface Bounce {
   object: THREE.Object3D
@@ -369,7 +522,7 @@ function playReaction(reaction: Reaction, object: THREE.Object3D) {
     object,
     reaction,
     start: performance.now(),
-    duration: reaction === 'spin' ? 720 : 560,
+    duration: 560,
     position: object.position.clone(),
     rotation: object.rotation.clone(),
     scale: object.scale.clone(),
@@ -390,13 +543,10 @@ function stepBounces(now: number) {
     const fade = 1 - t
     switch (bounce.reaction) {
       case 'jump':
-        object.position.y = bounce.position.y + 0.1 * Math.abs(Math.sin(Math.PI * 2 * t)) * (1 - t * 0.4)
+        object.position.y = bounce.position.y + 0.04 * Math.abs(Math.sin(Math.PI * 2 * t)) * (1 - t * 0.4)
         break
       case 'squash':
         object.scale.set(bounce.scale.x * (1 + 0.16 * wave), bounce.scale.y * (1 - 0.3 * wave), bounce.scale.z * (1 + 0.16 * wave))
-        break
-      case 'spin':
-        object.rotation.y = bounce.rotation.y + Math.PI * 2 * (1 - fade * fade * fade)
         break
       case 'wiggle':
         object.rotation.z = bounce.rotation.z + 0.2 * Math.sin(Math.PI * 6 * t) * fade
@@ -405,8 +555,7 @@ function stepBounces(now: number) {
         object.position.z = bounce.position.z + 0.16 * wave
         break
       case 'purr':
-        object.position.y = bounce.position.y + 0.05 * wave
-        object.scale.set(bounce.scale.x * (1 + 0.06 * wave), bounce.scale.y * (1 - 0.08 * wave), bounce.scale.z * (1 + 0.06 * wave))
+        object.position.y = bounce.position.y + 0.02 * wave
         break
     }
   }
@@ -452,26 +601,37 @@ function say(text: string, name = '') {
 // ---------- 拾取与悬停 ----------
 
 const raycaster = new THREE.Raycaster()
+// 只为了好点中才加的东西放在这一层：相机看不到，拾取的光线看得到
+raycaster.layers.enable(PICK_LAYER)
 const pointer = new THREE.Vector2()
 let pointerDirty = false
 let hovered: Interactive | null = null
 
 function setPointer(clientX: number, clientY: number) {
-  pointer.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1)
-  tooltip.style.left = `${clientX}px`
-  tooltip.style.top = `${clientY}px`
+  const bounds = canvasHost.getBoundingClientRect()
+  pointer.x = ((clientX - bounds.left) / bounds.width) * 2 - 1
+  pointer.y = -((clientY - bounds.top) / bounds.height) * 2 + 1
+  tooltip.style.left = `${clientX - bounds.left}px`
+  tooltip.style.top = `${clientY - bounds.top}px`
   pointerDirty = true
 }
 
 function updateHover() {
   raycaster.setFromCamera(pointer, camera)
-  // 对整间房做拾取，这样被桌子、椅子挡住的物件不会被误选
-  const [hit] = raycaster.intersectObject(room.group, true)
-  let next: Interactive | null = null
+  // 对整间房做拾取，这样被桌子、显示器挡住的东西不会被误选
+  const hits = raycaster.intersectObject(room.group, true)
   // 从点中的那一块往上找，离它最近的登记过的物件就是它（键盘算键盘，桌面算书桌）
-  for (let node: THREE.Object3D | null | undefined = hit?.object; node; node = node.parent) {
-    if (node.userData.interactive) {
-      next = node.userData.interactive as Interactive
+  const owner = (hit: THREE.Intersection) => {
+    for (let node: THREE.Object3D | null | undefined = hit.object; node; node = node.parent) {
+      if (node.userData.interactive) return node.userData.interactive as Interactive
+    }
+    return null
+  }
+  let next: Interactive | null = null
+  for (const hit of hits) {
+    const found = owner(hit)
+    if (found) {
+      next = found
       break
     }
   }
@@ -482,7 +642,6 @@ function tooltipText(entry: Interactive) {
   const thing = thingById.get(entry.id)
   if (!thing) return entry.id
   if (thing.reaction === 'lamp') return room.lampOn ? `${thing.name} · 点一下关灯` : `${thing.name} · 点一下开灯`
-  if (thing.reaction === 'neon') return `${thing.name} · 点一下开关`
   return thing.section ? `${thing.name} · ${thing.section}` : thing.name
 }
 
@@ -513,33 +672,47 @@ const said = new Map<string, number>()
 function activate(entry: Interactive) {
   const thing = thingById.get(entry.id)
   if (!thing) return
-  if (thing.reaction === 'lamp' || thing.reaction === 'neon') {
-    if (thing.reaction === 'lamp') room.setLamp(!room.lampOn)
-    else room.setNeon(!room.neonOn)
+  const reaction = thing.reaction ?? 'none'
+  if (reaction === 'lamp') {
+    room.setLamp(!room.lampOn)
     tooltip.textContent = tooltipText(entry)
-    say(
-      thing.reaction === 'lamp' ? `${thing.name}${room.lampOn ? '亮了' : '关了'}。` : room.neonOn ? '灯带啪地亮了。' : '灯带灭了。',
-      thing.name,
-    )
+    say(room.lampOn ? `${thing.name}亮了。` : `${thing.name}关了。`, thing.name)
+    // 屋里的颜色变了，色板重新取一次
+    refreshPalette()
     return
   }
+  // 猫醒过来、手机亮起来
+  room.poke(thing.id, performance.now())
   if (thing.section) {
+    // 床这类东西点进去之前先做个小动作
+    if (reaction !== 'none') playReaction(reaction, entry.object)
     openSection(thing, entry)
     return
   }
-  playReaction(thing.reaction ?? 'none', entry.object)
+  playReaction(reaction, entry.object)
   const count = said.get(thing.id) ?? 0
   said.set(thing.id, count + 1)
+  // 电子钟报的是真实时间
+  if (thing.id === 'led') {
+    const now = new Date()
+    say(`现在是 ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}。`, thing.name)
+    return
+  }
   const lines = thing.lines ?? []
   if (lines.length) say(lines[count % lines.length], thing.name)
 }
 
 function openSection(thing: Thing, entry: Interactive) {
   hushDialog()
+  panelWasOpen = !panel.hidden
   focused = true
+  focusEntry = entry
+  hint.textContent = HINT_FOCUS
   document.body.classList.add('is-focused')
-  goTo(focusPose(entry), 900)
+  // 镜头要挪走了，鼠标底下马上就是别的东西，先把手里的提示收起来
+  setHovered(null)
   showSection(thing)
+  goTo(focusPose(entry), 900)
 }
 
 // ---------- 导览面板 ----------
@@ -552,12 +725,14 @@ function showPanel(open: boolean) {
 
 function setPanelOpen(open: boolean) {
   showPanel(open)
-  // 面板会挤占画面，全景机位要重新取景
-  if (!focused) goTo(overviewPose(), 700)
+  setHovered(null)
+  // 面板会挤占画面，镜头要重新取景
+  if (focused && focusEntry) goTo(focusPose(focusEntry), 500)
+  else goTo(overviewPose(), 600)
 }
 
 function showOverview() {
-  panelTitle.textContent = '每件家具都是一个入口'
+  panelTitle.textContent = '每样东西都是一个入口'
   const list = document.createElement('div')
   list.className = 'entries'
   for (const thing of sections) {
@@ -577,7 +752,10 @@ function showOverview() {
     })
     list.append(button)
   }
-  panelBody.replaceChildren(list)
+  const note = document.createElement('p')
+  note.className = 'note'
+  note.textContent = '房间里的东西都能点：灯可以开关，猫和桌上的小物件会回应你。'
+  panelBody.replaceChildren(list, note)
 }
 
 function showSection(thing: Thing) {
@@ -619,8 +797,12 @@ panelOpen.addEventListener('click', () => {
   showOverview()
   setPanelOpen(true)
 })
+// 键盘上的 Esc 退出特写
+window.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && focused) backToOverview()
+})
 
-// 记下按下时的位置：拖动超过几像素就算旋转视角，不算点击
+// 记下按下时的位置：拖动超过几像素就算转动视角，不算点击
 let pressed: { x: number; y: number } | null = null
 renderer.domElement.addEventListener('pointerdown', (event) => {
   pressed = { x: event.clientX, y: event.clientY }
@@ -644,11 +826,58 @@ window.addEventListener('resize', resize)
 
 // ---------- 启动与渲染循环 ----------
 
-// 画面够宽时导览面板默认展开，否则收起，把整个画面留给房间
-applyLook()
-showPanel(window.innerWidth >= 1500)
-resize()
-showOverview()
+/**
+ * 页面刚打开时画布可能还没排好版（宽高是 0），那时量不出画面像素的疏密。等它有了大小再开始
+ */
+function boot() {
+  if (canvasHost.clientWidth < 1 || canvasHost.clientHeight < 1) {
+    window.requestAnimationFrame(boot)
+    return
+  }
+  applyLook()
+  showPanel(false)
+  resize()
+  showOverview()
+}
+
+boot()
+
+// 开发时把几样东西挂在窗口上，方便在控制台和自动化测试里查看画面
+if (import.meta.env.DEV) {
+  Object.defineProperty(window, '__room', {
+    value: {
+      renderer,
+      scene,
+      camera,
+      probe,
+      controls,
+      THREE,
+      get room() {
+        return room
+      },
+      get pixels() {
+        return pixels
+      },
+      get mood() {
+        return mood
+      },
+    },
+    writable: true,
+  })
+}
+
+let lastRatioCheck = 0
+
+/** 平移不能把房间拖出画面 */
+function clampPan() {
+  const target = controls.target
+  const clamped = new THREE.Vector3(THREE.MathUtils.clamp(target.x, -2.7, 2.7), THREE.MathUtils.clamp(target.y, 0.3, 2.0), THREE.MathUtils.clamp(target.z, -0.2, 1.4))
+  const shift = clamped.sub(target)
+  if (shift.lengthSq() > 0) {
+    controls.target.add(shift)
+    camera.position.add(shift)
+  }
+}
 
 renderer.setAnimationLoop(() => {
   const now = performance.now()
@@ -664,6 +893,12 @@ renderer.setAnimationLoop(() => {
     if (t >= 1) tween = null
   }
   stepBounces(now)
+  // 屏幕的像素比不一定伴着 resize 事件变（比如页面被缩放），隔一会儿对一次
+  if (now - lastRatioCheck > 500) {
+    lastRatioCheck = now
+    if (Math.min(window.devicePixelRatio, 2) !== renderer.getPixelRatio()) resize()
+  }
+  clampPan()
   controls.update()
   room.tick(now)
   if (mood.style === 'pixel' && pixels) {
