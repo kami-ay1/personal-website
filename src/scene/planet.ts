@@ -6,7 +6,6 @@ import { fbm } from './noise'
 /** 环带上的一块技能牌子 */
 export interface TileSkill {
   name: string
-  /** 所属分类的 id */
   group: string
   /** 所属分类的颜色 */
   color: string
@@ -14,15 +13,33 @@ export interface TileSkill {
 
 type TileMesh = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
 
+/** 地面上的落脚点。镜头落到地面时，会绕着它们转 */
+export type Anchor = 'house' | 'tower' | 'path'
+
 export interface Planet {
   group: THREE.Group
+  /** 卫星和光圈。它们直接放在场景里，不跟着星球歪 */
+  space: THREE.Group
   /** 环带上的技能牌子，顺序和传进来的技能一致 */
   tiles: TileMesh[]
-  update(dt: number, time: number): void
+  anchors: Record<Anchor, THREE.Object3D>
+  /** 让第 index 面小旗升起来，传 -1 全部放下 */
+  setFlag(index: number): void
+  /** 让第 index 颗卫星亮起来，传 -1 全部熄灭 */
+  setProject(index: number): void
+  /** 让卫星飞到给定的位置停住（从近到远排）；传 null 回到各自的轨道 */
+  parkSatellites(points: readonly THREE.Vector3[] | null): void
+  /** 镜头是不是贴到了地面附近。是的话，环带上的牌子要离得更远才出现 */
+  setGrounded(grounded: boolean): void
+  /** 地面晃动的幅度，0 到 1。贴近地面看的时候关掉，画面才稳 */
+  setSway(amount: number): void
+  /** 信号塔往外发信号的强度，0 到 1 */
+  setSignals(amount: number): void
   /** 让第 index 块牌子抬起来，amount 是 0 到 1 */
   lift(index: number, amount: number): void
   /** 只点亮某个分类的牌子；传 null 恢复 */
   highlight(group: string | null): void
+  update(dt: number, time: number, camera: THREE.Camera): void
   dispose(): void
 }
 
@@ -31,6 +48,45 @@ interface TileState {
   base: THREE.Color
   hover: number
   lift: number
+  /** 离镜头太近时淡出的程度，1 是完全可见 */
+  fade: number
+}
+
+/** 镜头贴近时会淡出去的东西：云、环带上的牌子和珠子 */
+interface Hazer {
+  object: THREE.Object3D
+  material: THREE.Material
+  /** 云原本的大小；牌子和珠子是 1 */
+  base: number
+  /** 是环带上的东西。淡出的距离跟着镜头离地面多近来变 */
+  ring: boolean
+  /** 是牌子的话，淡出的程度交给牌子的动画去用 */
+  tile?: TileState
+}
+
+interface FlagState {
+  root: THREE.Group
+  cloth: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+  glow: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>
+  amount: number
+}
+
+interface SatelliteState {
+  body: THREE.Group
+  shell: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+  ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>
+  /** 轨道所在平面的两个方向 */
+  axisA: THREE.Vector3
+  axisB: THREE.Vector3
+  radius: number
+  speed: number
+  phase: number
+  /** 0 在轨道上飞，1 停在 spot */
+  parked: number
+  parking: boolean
+  spot: THREE.Vector3
+  lit: number
+  glowing: boolean
 }
 
 const COLORS = {
@@ -49,13 +105,21 @@ const COLORS = {
   leaf: ['#3f9a7a', '#57ad8a', '#2f8a70'],
   path: '#f3dfb8',
   bead: '#f6ead6',
-  satellite: ['#f6bd93', '#b4c2ee', '#98d6bc'],
+  flagpole: '#7a6a63',
+  flag: '#8fa9a3',
+  signal: '#ffb570',
+  sign: ['#d9b98a', '#c9a878'],
+  panel: '#4f86a8',
 } as const
+
+const SATELLITE_COLORS = ['#f6bd93', '#b4c2ee', '#98d6bc', '#f2a7a0', '#f3e3b8', '#cde6ef']
 
 const TAU = Math.PI * 2
 const UP = new THREE.Vector3(0, 1, 0)
+const SIGNAL = new THREE.Color(COLORS.signal)
+const deg = THREE.MathUtils.degToRad
 /** 小屋所在的纬度。镜头比环带平面高十几度，所以正好能从屋前偏上望见门窗 */
-const HOME_LAT = THREE.MathUtils.degToRad(40)
+const HOME_LAT = deg(40)
 const HOME = new THREE.Vector3(0, Math.sin(HOME_LAT), Math.cos(HOME_LAT))
 /** 在小屋那里，朝屏幕右边的方向 */
 const EAST = new THREE.Vector3(1, 0, 0)
@@ -65,6 +129,13 @@ const SOUTH = new THREE.Vector3(0, -Math.cos(HOME_LAT), Math.sin(HOME_LAT))
 const RING_RADIUS = 1.48
 /** 海岸线的高度，也就是海面的高度 */
 const SHORE = 0.004
+/** 信号塔立在小屋的哪个方向：[往东, 往南] */
+const TOWER_AT: [number, number] = [-0.225, -0.126]
+/** 路牌立在小屋的哪个方向 */
+const SIGN_AT: [number, number] = [-0.2, 0.12]
+/** 看小屋、看信号塔的两个机位在小屋/塔的哪个方位（从朝南往东量） */
+const HOUSE_VIEW = deg(-35)
+const TOWER_VIEW = deg(-70)
 
 /** 以小屋为原点，沿球面往东、往南走这么远（弧度）之后的方向 */
 function around(east: number, south: number): THREE.Vector3 {
@@ -82,6 +153,24 @@ function nearPath(east: number, south: number): boolean {
     if (Math.hypot(pathEast - east, pathSouth - south) < 0.085) return true
   }
   return false
+}
+
+const bearing = (east: number, south: number) => Math.atan2(east, south)
+
+function offAngle(a: number, b: number): number {
+  let delta = a - b
+  while (delta > Math.PI) delta -= TAU
+  while (delta < -Math.PI) delta += TAU
+  return Math.abs(delta)
+}
+
+/** 这个位置会不会挡在镜头和要看的东西之间。参数是相对小屋往东、往南走了多远 */
+function inTheWay(east: number, south: number): boolean {
+  if (offAngle(bearing(east, south), HOUSE_VIEW) < 0.5) return true
+  const fromTowerEast = east - TOWER_AT[0]
+  const fromTowerSouth = south - TOWER_AT[1]
+  if (Math.hypot(fromTowerEast, fromTowerSouth) < 0.62 && offAngle(bearing(fromTowerEast, fromTowerSouth), TOWER_VIEW) < 0.55) return true
+  return Math.hypot(east - SIGN_AT[0], south - SIGN_AT[1]) < 0.08
 }
 
 const PLATEAU_EDGE = Math.cos(0.3)
@@ -254,11 +343,12 @@ function buildHouse(): THREE.Group {
     [-0.041, 0.062, 0.0555, false],
     [0.041, 0.062, 0.0555, false],
     [0.0705, 0.062, -0.014, true],
+    [-0.0705, 0.062, -0.014, true],
   ]
   for (const [x, y, z, turned] of panes) {
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.026, 0.026), glass)
     pane.position.set(x, y, z)
-    if (turned) pane.rotation.y = Math.PI / 2
+    if (turned) pane.rotation.y = (Math.sign(x) * Math.PI) / 2
     house.add(pane)
   }
   return house
@@ -305,6 +395,29 @@ function buildTree(random: () => number): THREE.Group {
   return tree
 }
 
+/** 屋旁的路牌：一根杆子，两块指向相反方向的箭头木牌 */
+function buildSignpost(): THREE.Group {
+  const sign = new THREE.Group()
+  const post = solid(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.125, 6), material(COLORS.flagpole, { flatShading: true })))
+  post.position.y = 0.0625
+  sign.add(post)
+  const shape = new THREE.Shape()
+  shape.moveTo(-0.04, -0.011)
+  shape.lineTo(0.026, -0.011)
+  shape.lineTo(0.044, 0)
+  shape.lineTo(0.026, 0.011)
+  shape.lineTo(-0.04, 0.011)
+  shape.closePath()
+  const board = new THREE.ExtrudeGeometry(shape, { depth: 0.005, bevelEnabled: false })
+  COLORS.sign.forEach((color, index) => {
+    const plank = solid(new THREE.Mesh(board, material(color)))
+    plank.position.set(index === 0 ? 0.012 : -0.012, 0.104 - index * 0.032, -0.0025)
+    if (index === 1) plank.rotation.y = Math.PI
+    sign.add(plank)
+  })
+  return sign
+}
+
 function buildPath(random: () => number): THREE.Mesh {
   const stone = new THREE.BoxGeometry(0.047, 0.009, 0.062)
   const parts: THREE.BufferGeometry[] = []
@@ -334,9 +447,35 @@ function buildPath(random: () => number): THREE.Mesh {
   return mesh
 }
 
-function buildCloud(random: () => number): THREE.Group {
+function buildFlag(): FlagState {
+  const root = new THREE.Group()
+  const pole = solid(new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.006, 0.09, 6), material(COLORS.flagpole, { flatShading: true })))
+  pole.position.y = 0.045
+  root.add(pole)
+  const shape = new THREE.BufferGeometry()
+  shape.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.09, 0, 0.064, 0.072, 0, 0, 0.058, 0], 3))
+  shape.computeVertexNormals()
+  const cloth = new THREE.Mesh(
+    shape,
+    new THREE.MeshStandardMaterial({ color: COLORS.flag, roughness: 0.8, side: THREE.DoubleSide, emissive: COLORS.signal, emissiveIntensity: 0 }),
+  )
+  cloth.castShadow = true
+  root.add(cloth)
+  // 亮起来时脚底下有一圈光
+  const glow = new THREE.Mesh(
+    new THREE.RingGeometry(0.82, 1, 40),
+    new THREE.MeshBasicMaterial({ color: COLORS.signal, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+  )
+  glow.rotation.x = -Math.PI / 2
+  glow.position.y = 0.004
+  root.add(glow)
+  return { root, cloth, glow, amount: 0 }
+}
+
+function buildCloud(random: () => number): { cloud: THREE.Group; puffs: THREE.MeshStandardMaterial } {
   const cloud = new THREE.Group()
-  const puff = new THREE.MeshStandardMaterial({ color: COLORS.cloud, roughness: 1, emissive: '#ffd9b8', emissiveIntensity: 0.12 })
+  // 镜头凑得太近时整朵云淡出去，所以是半透明的
+  const puffs = new THREE.MeshStandardMaterial({ color: COLORS.cloud, roughness: 1, emissive: '#ffd9b8', emissiveIntensity: 0.12, transparent: true })
   // 中间一团大的、抬得高一点，四周围着几团小的，底下是平的
   const lumps: [number, number, number, number][] = [
     [0, 0.03, 0, 0.072],
@@ -348,36 +487,68 @@ function buildCloud(random: () => number): THREE.Group {
     [-0.03, 0, -0.06, 0.046],
   ]
   for (const [x, y, z, radius] of lumps) {
-    const lump = new THREE.Mesh(new THREE.SphereGeometry(radius * (0.9 + random() * 0.25), 14, 10), puff)
+    const lump = new THREE.Mesh(new THREE.SphereGeometry(radius * (0.9 + random() * 0.25), 14, 10), puffs)
     lump.position.set(x + (random() - 0.5) * 0.02, y, z + (random() - 0.5) * 0.02)
     lump.castShadow = true
     cloud.add(lump)
   }
-  return cloud
+  return { cloud, puffs }
 }
 
 /** 一朵云停在哪儿：相对小屋的经度、纬度（度），以及大小 */
 const CLOUDS: [number, number, number][] = [
   [30, 47, 1.2],
-  [-50, 37, 1.1],
+  [-62, 30, 1.1],
   [72, 14, 1.15],
-  [30, -55, 1.2],
-  [-34, -30, 0.9],
-  [104, 34, 1],
+  // 南边的两朵挪到星球两侧：手机首页的文字就在星球正下方，南边的云会飘进文字里
+  [96, -38, 1.2],
+  [-78, -16, 0.9],
+  [-80, 70, 1],
   [110, -22, 1.05],
-  [160, 20, 1.1],
+  [160, 6, 1.1],
   [-150, -10, 1],
   [-160, 40, 1],
-  [125, 72, 0.9],
+  [-95, 62, 0.9],
 ]
 
-export function createPlanet(skills: TileSkill[]): Planet {
+/** 镜头离牌子、离云多近就开始淡出：[开始淡出, 完全看不见]，单位是星球半径 */
+const TILE_FADE = [0.9, 1.7] as const
+const CLOUD_FADE = [0.7, 1.2] as const
+/** 贴到地面看的时候用这一档：环带就在头顶，牌子离得不远就会从画面角落里冒出来，压到文字上 */
+const TILE_FADE_GROUNDED = [1.3, 3.3] as const
+
+/** 一圈永远正对镜头的细线，用来做卫星的高亮圈和信号塔发出的信号 */
+function buildHalo(): THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> {
+  return new THREE.Mesh(
+    new THREE.RingGeometry(0.88, 1, 64),
+    new THREE.MeshBasicMaterial({ color: COLORS.signal, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+  )
+}
+
+function buildSatellite(color: string): { body: THREE.Group; shell: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial> } {
+  const body = new THREE.Group()
+  const shell = solid(
+    new THREE.Mesh(new RoundedBoxGeometry(0.1, 0.082, 0.082, 2, 0.022), new THREE.MeshStandardMaterial({ color, roughness: 0.55, emissive: COLORS.signal, emissiveIntensity: 0 })),
+  )
+  body.add(shell)
+  // 两片太阳能板
+  const panel = new THREE.MeshStandardMaterial({ color: COLORS.panel, roughness: 0.4, metalness: 0.2 })
+  for (const side of [-1, 1]) {
+    const wing = solid(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.004, 0.06), panel))
+    wing.position.x = side * 0.1
+    body.add(wing)
+  }
+  return { body, shell }
+}
+
+export function createPlanet(skills: TileSkill[], satelliteCount: number, flagCount: number): Planet {
   const random = mulberry32(20261212)
   const group = new THREE.Group()
   // 整颗星球连着环带稍微歪一点，看起来是斜着转的
   group.rotation.z = -0.12
 
   const ground = new THREE.Group()
+  ground.name = 'ground'
   group.add(ground)
 
   const land = new THREE.Mesh(buildTerrain(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }))
@@ -399,6 +570,19 @@ export function createPlanet(skills: TileSkill[]): Planet {
 
   group.add(buildAtmosphere())
 
+  // 地面上的落脚点：镜头落到地面时绕着它们转
+  const anchor = (direction: THREE.Vector3): THREE.Object3D => {
+    const marker = new THREE.Object3D()
+    place(marker, direction, 0)
+    ground.add(marker)
+    return marker
+  }
+  const anchors = {
+    house: anchor(HOME),
+    tower: anchor(around(TOWER_AT[0], TOWER_AT[1])),
+    path: anchor(around(...pathPoint(0.5))),
+  }
+
   const house = buildHouse()
   house.scale.setScalar(1.8)
   place(house, HOME, 0)
@@ -406,20 +590,25 @@ export function createPlanet(skills: TileSkill[]): Planet {
 
   const { tower, lamp } = buildTower()
   tower.scale.setScalar(1.7)
-  place(tower, around(-0.225, -0.126), 0)
+  place(tower, around(TOWER_AT[0], TOWER_AT[1]), 0)
   ground.add(tower)
 
+  const signpost = buildSignpost()
+  place(signpost, around(SIGN_AT[0], SIGN_AT[1]), 0)
+  ground.add(signpost)
+
   const spots: [number, number][] = []
-  for (let attempt = 0; attempt < 400 && spots.length < 30; attempt++) {
+  for (let attempt = 0; attempt < 500 && spots.length < 30; attempt++) {
     const radius = 0.27 + random() * 0.5
     const angle = random() * TAU
     const east = Math.cos(angle) * radius
     const south = Math.sin(angle) * radius
     const direction = around(east, south)
     if (elevation(direction) < 0.012) continue
-    // 让开信号塔、小路和已经种下的树
-    if (Math.hypot(east + 0.225, south + 0.126) < 0.1) continue
+    // 让开信号塔、小路、路牌、镜头的视线和已经种下的树
+    if (Math.hypot(east - TOWER_AT[0], south - TOWER_AT[1]) < 0.1) continue
     if (nearPath(east, south)) continue
+    if (inTheWay(east, south)) continue
     if (spots.some(([takenEast, takenSouth]) => Math.hypot(takenEast - east, takenSouth - south) < 0.12)) continue
     spots.push([east, south])
     const tree = buildTree(random)
@@ -429,27 +618,43 @@ export function createPlanet(skills: TileSkill[]): Planet {
 
   ground.add(buildPath(random))
 
+  // 小旗插在小路东边，从靠近小屋的那头一路排到海边
+  const flags: FlagState[] = []
+  for (let index = 0; index < flagCount; index++) {
+    const t = flagCount > 1 ? 0.16 + (0.76 * index) / (flagCount - 1) : 0.5
+    const [east, south] = pathPoint(t)
+    const flag = buildFlag()
+    place(flag.root, around(east + 0.05, south), 0, -deg(25))
+    ground.add(flag.root)
+    flags.push(flag)
+  }
+
   // 云都停在小屋的侧面和身后，飘过来也不会盖住屋子
   const clouds = new THREE.Group()
+  clouds.name = 'clouds'
   group.add(clouds)
+  // 镜头贴得很近时会淡出去的东西：云和环带上的牌子
+  const hazers: Hazer[] = []
   for (const [longitude, latitude, size] of CLOUDS) {
-    const lon = THREE.MathUtils.degToRad(longitude)
-    const lat = THREE.MathUtils.degToRad(latitude)
+    const lon = deg(longitude)
+    const lat = deg(latitude)
     const direction = new THREE.Vector3(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon))
-    const cloud = buildCloud(random)
+    const { cloud, puffs } = buildCloud(random)
     cloud.position.copy(direction).multiplyScalar(1.34)
     cloud.quaternion.setFromUnitVectors(UP, direction)
     cloud.rotateY(random() * TAU)
     cloud.scale.setScalar(size)
     clouds.add(cloud)
+    hazers.push({ object: cloud, material: puffs, base: size, ring: false })
   }
 
-  // 环带：一块技能牌子配两颗小珠子，连成一串
+  // 环带：一块技能牌子配几颗小珠子，连成一串
   const ring = new THREE.Group()
+  ring.name = 'ring'
   group.add(ring)
   const tileGeometry = new RoundedBoxGeometry(0.17, 0.085, 0.13, 2, 0.024)
   const beadGeometry = new RoundedBoxGeometry(0.056, 0.052, 0.054, 1, 0.018)
-  const beadMaterial = new THREE.MeshStandardMaterial({ color: COLORS.bead, roughness: 0.6 })
+  const beadMaterial = new THREE.MeshStandardMaterial({ color: COLORS.bead, roughness: 0.6, transparent: true })
   const states: TileState[] = []
   skills.forEach((skill, index) => {
     const angle = (index / skills.length) * TAU
@@ -457,7 +662,7 @@ export function createPlanet(skills: TileSkill[]): Planet {
     base.offsetHSL(0, 0, ((index % 3) - 1) * 0.035)
     const mesh = new THREE.Mesh(
       tileGeometry,
-      new THREE.MeshStandardMaterial({ color: base.clone(), roughness: 0.55, emissive: base.clone(), emissiveIntensity: 0 }),
+      new THREE.MeshStandardMaterial({ color: base.clone(), roughness: 0.55, emissive: base.clone(), emissiveIntensity: 0, transparent: true }),
     )
     // 牌子不投影子：一串碎影落在海面上像脏点
     mesh.receiveShadow = true
@@ -467,39 +672,116 @@ export function createPlanet(skills: TileSkill[]): Planet {
     mesh.position.set(Math.cos(angle) * RING_RADIUS, 0, Math.sin(angle) * RING_RADIUS)
     mesh.rotation.y = Math.PI / 2 - angle
     ring.add(mesh)
-    states.push({ mesh, base, hover: 0, lift: 0 })
+    const state: TileState = { mesh, base, hover: 0, lift: 0, fade: 1 }
+    states.push(state)
+    hazers.push({ object: mesh, material: mesh.material, base: 1, ring: true, tile: state })
 
     // 牌子越少，中间垫的小珠子越多，环带始终是连成一串的
     const slot = TAU / skills.length
     const beads = THREE.MathUtils.clamp(Math.round((slot - 0.17) / 0.1), 0, 6)
     for (let step = 1; step <= beads; step++) {
-      const bead = new THREE.Mesh(beadGeometry, beadMaterial)
+      const bead = new THREE.Mesh(beadGeometry, beadMaterial.clone())
       const at = angle + (step / (beads + 1)) * slot
       bead.position.set(Math.cos(at) * RING_RADIUS, 0, Math.sin(at) * RING_RADIUS)
       bead.rotation.y = Math.PI / 2 - at
       ring.add(bead)
+      hazers.push({ object: bead, material: bead.material, base: 1, ring: true })
     }
   })
 
-  // 三颗小方块卫星，各走各的斜轨道
-  const satellites = COLORS.satellite.map((color, index) => {
-    const tilt = new THREE.Group()
-    tilt.rotation.set([0.55, -0.42, 0.95][index], [0.6, 2.2, 4.1][index], [0.25, -0.3, 0.1][index])
-    group.add(tilt)
-    const orbit = new THREE.Group()
-    tilt.add(orbit)
-    const body = new THREE.Mesh(new RoundedBoxGeometry(0.11, 0.11, 0.11, 2, 0.03), new THREE.MeshStandardMaterial({ color, roughness: 0.6 }))
-    body.castShadow = true
-    body.position.x = 1.66 + index * 0.07
-    orbit.add(body)
-    return { orbit, body, speed: [0.12, -0.09, 0.07][index], phase: [0.4, 2.4, 4.4][index] }
-  })
+  // 卫星：一颗卫星是一个项目。各自沿着一条斜轨道飞
+  const space = new THREE.Group()
+  const count = Math.max(satelliteCount, 3)
+  const tilt = new THREE.Quaternion()
+  const satellites: SatelliteState[] = []
+  for (let index = 0; index < count; index++) {
+    const { body, shell } = buildSatellite(SATELLITE_COLORS[index % SATELLITE_COLORS.length])
+    space.add(body)
+    const ring = buildHalo()
+    space.add(ring)
+    tilt.setFromEuler(new THREE.Euler([0.55, -0.42, 0.95, 0.3, -0.7, 1.2][index % 6], [0.6, 2.2, 4.1, 3.3, 5.2, 0.9][index % 6], [0.25, -0.3, 0.1, -0.5, 0.4, 0.2][index % 6]))
+    satellites.push({
+      body,
+      shell,
+      ring,
+      axisA: new THREE.Vector3(1, 0, 0).applyQuaternion(tilt),
+      axisB: new THREE.Vector3(0, 0, 1).applyQuaternion(tilt),
+      radius: 1.66 + (index % 3) * 0.07,
+      speed: [0.12, -0.09, 0.07, 0.1, -0.08, 0.11][index % 6],
+      phase: [0.4, 2.4, 4.4, 1.3, 3.6, 5.3][index % 6],
+      parked: 0,
+      parking: false,
+      spot: new THREE.Vector3(0, 1.7, 0),
+      lit: 0,
+      glowing: false,
+    })
+  }
+
+  // 信号塔的塔尖一圈一圈往外发信号
+  const signals = [buildHalo(), buildHalo(), buildHalo()]
+  for (const signal of signals) space.add(signal)
 
   let filter: string | null = null
+  let sway = 1
+  let swayTarget = 1
+  let signalStrength = 0
+  let signalTarget = 0
+  let flagIndex = -1
+  /** 环带上的东西离镜头多近开始淡出、多远才完全出现，以及它们要去的目标值 */
+  let ringNear: number = TILE_FADE[0]
+  let ringClear: number = TILE_FADE[1]
+  let ringNearTarget: number = TILE_FADE[0]
+  let ringClearTarget: number = TILE_FADE[1]
+
+  const orbit = new THREE.Vector3()
+  const from = new THREE.Vector3()
+  const toward = new THREE.Vector3()
+  const heading = new THREE.Vector3()
+  const turn = new THREE.Quaternion()
+  const turned = new THREE.Quaternion()
+  const lampAt = new THREE.Vector3()
+  const near = new THREE.Vector3()
 
   return {
     group,
+    space,
     tiles: states.map((tile) => tile.mesh),
+    anchors,
+
+    setFlag(index) {
+      flagIndex = index
+    },
+
+    setProject(index) {
+      satellites.forEach((satellite, at) => {
+        satellite.glowing = at === index
+      })
+    },
+
+    parkSatellites(points) {
+      if (points) {
+        satellites.forEach((satellite, index) => {
+          const spot = points[Math.min(index, points.length - 1)]
+          if (spot) satellite.spot.copy(spot)
+          satellite.parking = true
+        })
+      } else {
+        for (const satellite of satellites) satellite.parking = false
+      }
+    },
+
+    setGrounded(grounded) {
+      ringNearTarget = grounded ? TILE_FADE_GROUNDED[0] : TILE_FADE[0]
+      ringClearTarget = grounded ? TILE_FADE_GROUNDED[1] : TILE_FADE[1]
+    },
+
+    setSway(amount) {
+      swayTarget = amount
+    },
+
+    setSignals(amount) {
+      signalTarget = amount
+    },
 
     lift(index, amount) {
       const tile = states[index]
@@ -510,24 +792,92 @@ export function createPlanet(skills: TileSkill[]): Planet {
       filter = id
     },
 
-    update(dt, time) {
-      // 地面只是轻轻晃，小屋始终待在镜头前；环带和云各自慢慢转
-      ground.rotation.y = Math.sin(time * 0.09) * 0.07
-      clouds.rotation.y = ground.rotation.y + Math.sin(time * 0.05) * 0.12
-      ring.rotation.y = time * 0.04
-      for (const { orbit, body, speed, phase } of satellites) {
-        orbit.rotation.y = phase + speed * time
-        body.rotation.set(time * 0.25 + phase, time * 0.4, 0)
-      }
-      lamp.material.emissiveIntensity = 1.4 + Math.sin(time * 2.4) * 0.6
-
+    update(dt, time, camera) {
       const settle = dt === 0 ? 1 : Math.min(1, dt * 11)
+      const drift = dt === 0 ? 1 : Math.min(1, dt * 3)
+
+      // 地面只是轻轻晃，小屋始终待在镜头前；环带和云各自慢慢转
+      sway += (swayTarget - sway) * drift
+      ground.rotation.y = Math.sin(time * 0.09) * 0.07 * sway
+      clouds.rotation.y = ground.rotation.y + Math.sin(time * 0.05) * 0.12 * sway
+      ring.rotation.y = time * 0.04
+      lamp.material.emissiveIntensity = 1.4 + Math.sin(time * 2.4) * 0.6
+      group.updateMatrixWorld()
+
+      // 镜头贴得很近的云和牌子淡出去：落到地面以后环带就在头顶，一大块牌子糊在画面上很难看。
+      // 一边淡一边缩小，半透明的时候已经缩得很小，不会像一块半透明的幽灵
+      ringNear += (ringNearTarget - ringNear) * drift
+      ringClear += (ringClearTarget - ringClear) * drift
+      for (const hazer of hazers) {
+        hazer.object.getWorldPosition(near)
+        const fade = hazer.ring
+          ? THREE.MathUtils.smoothstep(near.distanceTo(camera.position), ringNear, ringClear)
+          : THREE.MathUtils.smoothstep(near.distanceTo(camera.position), CLOUD_FADE[0], CLOUD_FADE[1])
+        hazer.object.visible = fade > 0.01
+        hazer.material.opacity = fade
+        if (hazer.tile) hazer.tile.fade = fade
+        else hazer.object.scale.setScalar(hazer.base * (0.1 + 0.9 * fade * fade))
+      }
+
+      flags.forEach((flag, index) => {
+        flag.amount += ((index === flagIndex ? 1 : 0) - flag.amount) * settle
+        const pulse = 0.5 + 0.5 * Math.sin(time * 3.2)
+        // 选中的一面长高、变杏色，脚下的光一圈圈往外扩
+        flag.root.scale.set(1 + flag.amount * 0.3, 0.55 + flag.amount * 0.62, 1 + flag.amount * 0.3)
+        flag.cloth.material.color.set(COLORS.flag).lerp(SIGNAL, flag.amount)
+        flag.cloth.material.emissiveIntensity = flag.amount * 0.6
+        flag.cloth.rotation.y = Math.sin(time * 2.1 + index * 1.7) * 0.28
+        flag.glow.material.opacity = flag.amount * (0.4 + pulse * 0.45)
+        flag.glow.scale.setScalar(0.07 + pulse * 0.04)
+      })
+
+      satellites.forEach((satellite, index) => {
+        // 沿着轨道飞；需要的时候滑到指定的位置停下来
+        const phase = satellite.phase + satellite.speed * time
+        orbit.copy(satellite.axisA).multiplyScalar(Math.cos(phase) * satellite.radius).addScaledVector(satellite.axisB, Math.sin(phase) * satellite.radius)
+        satellite.parked += ((satellite.parking ? 1 : 0) - satellite.parked) * (dt === 0 ? 1 : Math.min(1, dt * 2.4))
+        if (satellite.parked > 0.001) {
+          // 绕着星球外面滑过去，不从星球身体里穿过去
+          from.copy(orbit).normalize()
+          toward.copy(satellite.spot).normalize()
+          turn.setFromUnitVectors(from, toward)
+          turned.identity().slerp(turn, satellite.parked)
+          heading.copy(from).applyQuaternion(turned)
+          orbit.copy(heading).multiplyScalar(THREE.MathUtils.lerp(orbit.length(), satellite.spot.length(), satellite.parked))
+          orbit.y += Math.sin(time * 0.8 + index * 2.1) * 0.012 * satellite.parked
+        }
+        satellite.body.position.copy(orbit)
+        satellite.body.rotation.set(0.35 * Math.sin(time * 0.25 + index), time * 0.3 + index * 1.3, 0)
+
+        satellite.lit += ((satellite.glowing ? 1 : 0) - satellite.lit) * settle
+        satellite.shell.material.emissiveIntensity = satellite.lit * 1.1
+        // 停下来给访客看的那几颗放大一点，才看得清样子
+        satellite.body.scale.setScalar(1 + satellite.lit * 0.25 + satellite.parked * 0.4)
+        satellite.ring.position.copy(orbit)
+        satellite.ring.quaternion.copy(camera.quaternion)
+        satellite.ring.material.opacity = satellite.lit * (0.42 + 0.22 * Math.sin(time * 3.4))
+        // 光圈要把连着太阳能板的整颗卫星都套住
+        satellite.ring.scale.setScalar(0.2 + 0.016 * Math.sin(time * 3.4) + satellite.lit * 0.03)
+        satellite.ring.visible = satellite.lit > 0.01
+      })
+
+      signalStrength += (signalTarget - signalStrength) * drift
+      lamp.getWorldPosition(lampAt)
+      signals.forEach((signal, index) => {
+        const wave = (time * 0.3 + index / signals.length) % 1
+        signal.position.copy(lampAt)
+        signal.quaternion.copy(camera.quaternion)
+        signal.scale.setScalar(0.028 + wave * 0.17)
+        signal.material.opacity = signalStrength * (1 - wave) * Math.min(1, wave * 8) * 0.62
+        signal.visible = signalStrength > 0.01
+      })
+
       for (const tile of states) {
         const picked = filter !== null && tile.mesh.userData.group === filter
         const wanted = Math.max(tile.hover, picked ? 0.45 : 0)
         tile.lift += (wanted - tile.lift) * settle
         tile.mesh.position.y = tile.lift * 0.15
-        tile.mesh.scale.setScalar(1 + tile.lift * 0.3)
+        tile.mesh.scale.setScalar((1 + tile.lift * 0.3) * (0.1 + 0.9 * tile.fade * tile.fade))
         tile.mesh.material.emissiveIntensity = tile.lift * 0.5
         tile.mesh.material.color.copy(tile.base).multiplyScalar(filter !== null && !picked ? 0.38 : 1)
       }
@@ -535,17 +885,19 @@ export function createPlanet(skills: TileSkill[]): Planet {
 
     dispose() {
       const seen = new Set<THREE.Material>()
-      group.traverse((object) => {
-        if (!(object as THREE.Mesh).isMesh) return
-        const mesh = object as THREE.Mesh
-        mesh.geometry.dispose()
-        for (const item of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-          if (!seen.has(item)) {
-            seen.add(item)
-            item.dispose()
+      for (const root of [group, space]) {
+        root.traverse((object) => {
+          if (!(object as THREE.Mesh).isMesh) return
+          const mesh = object as THREE.Mesh
+          mesh.geometry.dispose()
+          for (const item of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+            if (!seen.has(item)) {
+              seen.add(item)
+              item.dispose()
+            }
           }
-        }
-      })
+        })
+      }
     },
   }
 }
