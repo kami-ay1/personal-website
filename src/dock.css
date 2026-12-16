@@ -1,0 +1,786 @@
+/* ==========================================================================
+   操作栏（工具层）。照着参考站的逻辑做：
+   浏览 / 编辑切换、夜间切换、编辑后长出来的工具栏、四个工具面板、随机骰子、恢复默认、小配角。
+   页面是黑白的，只有这一层用淡紫色。
+   ========================================================================== */
+
+.dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.dock > * {
+  pointer-events: auto;
+}
+
+/* ---------- 胶囊 ---------- */
+
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 48px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--tool-bg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14), 0 1px 3px rgb(0 0 0 / 0.1), inset 0 0 0 1px var(--tool-line);
+  transition: width 0.45s var(--ease), padding 0.45s var(--ease), opacity 0.3s var(--ease);
+}
+
+/* 工具栏和"恢复默认"平时是收起来的，进了编辑模式 / 改过东西才长出来 */
+.pill--tools,
+.pill--reset {
+  width: 0;
+  padding-inline: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+html.is-editing .pill--tools {
+  width: 235px;
+  padding-inline: 4px;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+html.has-changes .pill--reset {
+  width: 48px;
+  padding-inline: 4px;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.pill__sep {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 40px;
+  margin-inline: 3px;
+  background: var(--tool-line);
+}
+
+/* 浏览 / 编辑 的滑钮。切换时带一点回弹 */
+.switch {
+  position: relative;
+  display: flex;
+  height: 40px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--tool-track);
+}
+
+.switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  background: var(--tool-hover);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
+  transition: translate 0.35s cubic-bezier(0.42, 1.67, 0.21, 0.9), background-color 0.2s var(--ease);
+}
+
+html.is-editing .switch__thumb {
+  translate: 36px 0;
+}
+
+html.is-editing [data-tool='edit'] {
+  color: var(--tool-accent);
+}
+
+.tool {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease), color 0.15s var(--ease), transform 0.15s var(--ease);
+}
+
+.tool--lg {
+  width: 40px;
+  height: 40px;
+}
+
+.pill--tools .tool:hover,
+.pill--reset .tool:hover {
+  background: var(--tool-hover);
+}
+
+.pill--tools .tool[aria-expanded='true'] {
+  color: var(--tool-accent);
+  background: var(--tool-hover);
+}
+
+.tool:active {
+  transform: scale(0.9);
+}
+
+/* 骰子转一圈 */
+.tool.is-roll {
+  animation: roll 0.5s var(--ease);
+}
+
+@keyframes roll {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* 没写 fill 属性的是实心图标，跟着文字颜色走；写了的是线条图标 */
+.icon:not([fill]) {
+  fill: currentColor;
+}
+
+/* ---------- 小配角 ---------- */
+
+.helper {
+  position: relative;
+  order: -1;
+  width: 40px;
+  height: 40px;
+}
+
+html:not(.is-editing) .helper {
+  display: none;
+}
+
+.helper__body {
+  width: 40px;
+  height: 40px;
+  overflow: visible;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.14));
+  animation: helper-breathe 3.4s ease-in-out infinite;
+}
+
+@keyframes helper-breathe {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.94) translateY(1px);
+  }
+}
+
+.helper.is-glad .helper__body {
+  animation: helper-hop 0.6s var(--ease);
+}
+
+@keyframes helper-hop {
+  30% {
+    transform: translateY(-10px) rotate(-6deg);
+  }
+  60% {
+    transform: translateY(0) rotate(4deg);
+  }
+}
+
+.helper.is-asleep {
+  animation: helper-doze 3s ease-in-out infinite;
+}
+
+@keyframes helper-doze {
+  50% {
+    transform: rotate(6deg) translateY(2px);
+  }
+}
+
+.helper__shut {
+  display: none;
+}
+
+.helper.is-asleep .helper__open {
+  display: none;
+}
+
+.helper.is-asleep .helper__shut {
+  display: block;
+}
+
+.helper__say {
+  position: absolute;
+  left: 50%;
+  bottom: 46px;
+  translate: -50% 0;
+  width: max-content;
+  max-width: min(300px, 80vw);
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: var(--tool-accent);
+  color: var(--tool-on-accent);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.16);
+  transition: opacity 0.2s var(--ease), translate 0.25s var(--ease);
+}
+
+.helper__say::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-top-color: var(--tool-accent);
+}
+
+.helper.is-empty .helper__say {
+  opacity: 0;
+  translate: -50% 6px;
+}
+
+/* 面板开着的时候，气泡挪到小配角左边，免得压住面板（屏幕够宽才挪） */
+@media (min-width: 1080px) {
+  html.panel-open .helper__say {
+    right: calc(100% + 12px);
+    bottom: 0;
+    left: auto;
+    translate: 0 0;
+    text-align: right;
+  }
+
+  html.panel-open .helper__say::after {
+    top: 50%;
+    right: -12px;
+    left: auto;
+    margin-top: -6px;
+    margin-left: 0;
+    border-top-color: transparent;
+    border-left-color: var(--tool-accent);
+  }
+
+  html.panel-open .helper.is-empty .helper__say {
+    translate: 0 0;
+  }
+}
+
+.helper__caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  background: currentColor;
+  vertical-align: -0.15em;
+  animation: caret 1s steps(2) infinite;
+}
+
+.helper:not(.is-typing) .helper__caret {
+  display: none;
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+html[data-motion='false'] .helper__body,
+html[data-motion='false'] .helper.is-asleep,
+html[data-motion='false'] .helper__caret {
+  animation: none;
+}
+
+/* ---------- 工具面板 ---------- */
+
+/* 面板本身不裁切，右上角的关闭气泡才能探出边；滚动交给里面的内容区 */
+.panel {
+  --panel-gap: 76px;
+  position: fixed;
+  left: 50%;
+  bottom: var(--panel-gap);
+  z-index: 49;
+  translate: -50% 0;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  border-radius: 20px;
+  background: var(--tool-bg);
+  color: var(--ink);
+  box-shadow: 0 20px 50px rgb(0 0 0 / 0.18), 0 2px 6px rgb(0 0 0 / 0.1), inset 0 0 0 1px var(--tool-line);
+  transform-origin: 50% 100%;
+  animation: panel-in 0.28s var(--ease);
+}
+
+.panel[hidden] {
+  display: none;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(8px);
+  }
+}
+
+.panel__inner {
+  max-height: calc(100dvh - var(--panel-gap) - 48px);
+  overflow: auto;
+  padding: 20px;
+  border-radius: inherit;
+  scrollbar-width: thin;
+}
+
+.panel__close {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--tool-hover);
+  color: var(--ink);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+  cursor: pointer;
+}
+
+.panel__close .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.panel__scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: color-mix(in srgb, var(--ink) 62%, transparent);
+}
+
+.panel__scope b {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--tool-accent);
+  color: var(--tool-on-accent);
+  font-weight: 600;
+}
+
+.p-group {
+  margin-top: 18px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.p-group h3 {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.p-group h3 + .p-label {
+  margin-top: 0;
+}
+
+.p-group > .slider + .slider {
+  margin-top: 8px;
+}
+
+.p-label {
+  display: flex;
+  justify-content: space-between;
+  margin: 12px 0 8px;
+  font-size: 13px;
+  color: color-mix(in srgb, var(--ink) 62%, transparent);
+}
+
+.p-hint {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: color-mix(in srgb, var(--ink) 62%, transparent);
+}
+
+.seg {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--tool-track);
+}
+
+.seg button {
+  flex: 1;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--ink) 75%, transparent);
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.seg button[aria-pressed='true'] {
+  background: var(--tool-accent);
+  color: var(--tool-on-accent);
+}
+
+/* 滑块：淡紫色的条从左边长出来，字写在条里 */
+.slider {
+  position: relative;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--tool-track);
+}
+
+.slider__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  min-width: max-content;
+  padding: 0 14px 0 12px;
+  border-radius: 8px;
+  background: var(--tool-accent);
+  color: var(--tool-on-accent);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 32px;
+  white-space: nowrap;
+  transition: width 0.2s var(--ease);
+}
+
+.slider__value {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.slider input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.palettes {
+  display: grid;
+  gap: 8px;
+}
+
+.palette {
+  display: flex;
+  height: 36px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+  cursor: pointer;
+}
+
+.palette i {
+  flex: 1;
+}
+
+.palette[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2.5px var(--tool-accent);
+}
+
+.p-button {
+  width: 100%;
+  height: 38px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--tool-accent);
+  color: var(--tool-on-accent);
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease);
+}
+
+.p-button:active {
+  transform: scale(0.97);
+}
+
+.p-button--ghost {
+  background: var(--tool-track);
+  color: var(--ink);
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.row > * {
+  flex: 1;
+}
+
+.row > .tool {
+  flex: none;
+  background: var(--tool-track);
+}
+
+/* 折叠起来的几组（效果面板里） */
+.acc {
+  border-top: 1px solid var(--tool-line);
+}
+
+.acc summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 0;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.acc summary::-webkit-details-marker {
+  display: none;
+}
+
+.acc summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translate(-2px, -2px);
+  transition: transform 0.2s var(--ease);
+}
+
+.acc[open] summary::after {
+  transform: rotate(-135deg);
+}
+
+.acc__body {
+  display: grid;
+  gap: 12px;
+  padding-bottom: 16px;
+}
+
+.switchrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.toggle {
+  position: relative;
+  flex: none;
+  width: 42px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tool-track);
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease);
+}
+
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.24);
+  transition: translate 0.2s var(--ease);
+}
+
+.toggle[aria-checked='true'] {
+  background: var(--tool-accent);
+}
+
+.toggle[aria-checked='true']::after {
+  translate: 18px 0;
+}
+
+.fonts {
+  display: grid;
+  gap: 6px;
+}
+
+.font {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--tool-track);
+  font-size: 17px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.font[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--tool-accent);
+}
+
+.font small {
+  margin-left: auto;
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: color-mix(in srgb, var(--ink) 60%, transparent);
+}
+
+.search {
+  width: 100%;
+  height: 36px;
+  margin-bottom: 8px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--tool-track);
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.search::placeholder {
+  color: color-mix(in srgb, var(--ink) 50%, transparent);
+}
+
+/* ---------- 编辑模式下的选中框 ---------- */
+
+.ring {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  border: 1.5px solid var(--tool-accent);
+}
+
+.ring[hidden] {
+  display: none;
+}
+
+.ring--hover {
+  border-width: 1px;
+  opacity: 0.75;
+}
+
+.ring__label {
+  position: absolute;
+  left: -1.5px;
+  bottom: 100%;
+  margin-bottom: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--tool-accent);
+  color: var(--tool-on-accent);
+  font: 600 12px/1.4 var(--font-body);
+  white-space: nowrap;
+}
+
+.ring__h {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--tool-accent);
+  border-radius: 1px;
+  background: #fff;
+}
+
+.ring__h[data-pos='tl'] {
+  left: -4.5px;
+  top: -4.5px;
+}
+
+.ring__h[data-pos='tr'] {
+  right: -4.5px;
+  top: -4.5px;
+}
+
+.ring__h[data-pos='bl'] {
+  left: -4.5px;
+  bottom: -4.5px;
+}
+
+.ring__h[data-pos='br'] {
+  right: -4.5px;
+  bottom: -4.5px;
+}
+
+.ring__size {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  margin-top: 6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--tool-accent);
+  color: var(--tool-on-accent);
+  font: 500 11px/1.4 ui-monospace, Consolas, monospace;
+}
+
+html.is-editing [data-edit] {
+  cursor: pointer;
+}
+
+/* ---------- 窄屏 ---------- */
+
+@media (max-width: 560px) {
+  .dock {
+    flex-wrap: wrap-reverse;
+    row-gap: 8px;
+    padding: 0 8px;
+    bottom: 12px;
+  }
+
+  .helper {
+    display: none;
+  }
+
+  .panel {
+    --panel-gap: 128px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill,
+  .switch__thumb,
+  .tool,
+  .slider__fill,
+  .toggle::after {
+    transition-duration: 0.01ms;
+  }
+}
