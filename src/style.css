@@ -32,23 +32,19 @@
   --shadow-chip: 0 10px 24px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.08);
   --shadow-card: 0 24px 48px rgb(0 0 0 / 0.1);
 
-  /* 操作栏（工具层）。页面是黑白的，只有这里是彩色的 */
+  /* 操作栏（工具层）。外壳跟着页面的纸和墨走，只有选中状态和小配角用淡紫 */
   --tool-accent: #8a80ee;
   --tool-on-accent: #fff;
-  --tool-bg: #f0f0f1;
-  --tool-track: #dcdcdc;
-  --tool-line: #e6e6e6;
-  --tool-hover: #fff;
+  --tool-bg: var(--card);
+  --tool-track: color-mix(in srgb, var(--ink) 10%, var(--card));
+  --tool-line: var(--ink);
+  --tool-hover: color-mix(in srgb, var(--ink) 9%, transparent);
   --helper: #8a80ee;
   --helper-ink: #141414;
   color-scheme: light;
 }
 
 :root[data-theme='night'] {
-  --tool-bg: #1c1c1e;
-  --tool-track: #3a3a3c;
-  --tool-line: #2e2e30;
-  --tool-hover: #2a2a2c;
   --helper-ink: #0e0e0f;
   color-scheme: dark;
 }
@@ -326,15 +322,16 @@ html[data-motion='false'] .reveal {
   background: var(--ink);
 }
 
+/* 图标里的留白露出底纹；实心黑底上留白改成底色，整幅画就长在黑底上 */
 .chip__icon .icon {
   position: relative;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
 }
 
-.chip__icon--solid .icon {
+.chip__icon--solid {
+  --icon-paper: var(--ink);
   color: var(--card);
-  stroke-width: 2.2;
 }
 
 html[data-motion='false'] .chip,

@@ -1,7 +1,8 @@
 /* ==========================================================================
    操作栏（工具层）。照着参考站的逻辑做：
    浏览 / 编辑切换、夜间切换、编辑后长出来的工具栏、四个工具面板、随机骰子、恢复默认、小配角。
-   页面是黑白的，只有这一层用淡紫色。
+   外观跟着页面走：纸色的外壳、两像素墨线、右下一条硬阴影，图标是同一套墨线图标。
+   选中状态和小配角用淡紫，这是整页唯一的颜色。
    ========================================================================== */
 
 .dock {
@@ -13,7 +14,7 @@
   display: flex;
   justify-content: center;
   align-items: flex-end;
-  gap: 8px;
+  gap: 10px;
   pointer-events: none;
   font-family: var(--font-body);
   font-size: 14px;
@@ -26,38 +27,53 @@
 
 /* ---------- 胶囊 ---------- */
 
+/* 右边和下边各多留 3px 给硬阴影，所以高 51、内边距右下是 7 */
 .pill {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 4px;
-  height: 48px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--tool-bg);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14), 0 1px 3px rgb(0 0 0 / 0.1), inset 0 0 0 1px var(--tool-line);
+  height: 51px;
+  padding: 4px 7px 7px 4px;
+  border-radius: 14px;
   transition: width 0.45s var(--ease), padding 0.45s var(--ease), opacity 0.3s var(--ease);
+}
+
+/* 胶囊的外壳画在伪元素上：纸色、墨线描边、硬阴影。收起时它跟着宽度一起消失 */
+.pill::before {
+  content: '';
+  position: absolute;
+  inset: 0 3px 3px 0;
+  border-radius: 14px;
+  background: var(--tool-bg);
+  box-shadow: inset 0 0 0 2px var(--tool-line), 3px 3px 0 var(--tool-line);
+}
+
+/* 内容要压在外壳上面 */
+.pill > * {
+  position: relative;
 }
 
 /* 工具栏和"恢复默认"平时是收起来的，进了编辑模式 / 改过东西才长出来 */
 .pill--tools,
 .pill--reset {
   width: 0;
-  padding-inline: 0;
+  padding: 0;
   overflow: hidden;
   opacity: 0;
   pointer-events: none;
 }
 
 html.is-editing .pill--tools {
-  width: 235px;
-  padding-inline: 4px;
+  width: 238px;
+  padding: 4px 7px 7px 4px;
   opacity: 1;
   pointer-events: auto;
 }
 
 html.has-changes .pill--reset {
-  width: 48px;
-  padding-inline: 4px;
+  width: 51px;
+  padding: 4px 7px 7px 4px;
   opacity: 1;
   pointer-events: auto;
 }
@@ -68,17 +84,19 @@ html.has-changes .pill--reset {
   width: 1px;
   height: 40px;
   margin-inline: 3px;
-  background: var(--tool-line);
+  background: color-mix(in srgb, var(--ink) 24%, transparent);
 }
 
-/* 浏览 / 编辑 的滑钮。切换时带一点回弹 */
+/* 浏览 / 编辑 的滑钮。轨道是网点，白色的小滑块在上面滑。切换时带一点回弹 */
 .switch {
   position: relative;
   display: flex;
   height: 40px;
   padding: 2px;
-  border-radius: 8px;
-  background: var(--tool-track);
+  border-radius: 9px;
+  background-color: var(--tool-bg);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 72%, transparent) 0.8px, transparent 1.05px);
+  background-size: 4px 4px;
 }
 
 .switch__thumb {
@@ -87,9 +105,9 @@ html.has-changes .pill--reset {
   left: 2px;
   width: 36px;
   height: 36px;
-  border-radius: 6px;
-  background: var(--tool-hover);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
+  border-radius: 7px;
+  background: var(--tool-bg);
+  box-shadow: inset 0 0 0 1.6px var(--tool-line);
   transition: translate 0.35s cubic-bezier(0.42, 1.67, 0.21, 0.9), background-color 0.2s var(--ease);
 }
 
@@ -122,14 +140,13 @@ html.is-editing [data-tool='edit'] {
   height: 40px;
 }
 
-.pill--tools .tool:hover,
-.pill--reset .tool:hover {
+.pill .tool:not([data-tool]):hover {
   background: var(--tool-hover);
 }
 
 .pill--tools .tool[aria-expanded='true'] {
   color: var(--tool-accent);
-  background: var(--tool-hover);
+  background: color-mix(in srgb, var(--tool-accent) 22%, transparent);
 }
 
 .tool:active {
@@ -164,6 +181,7 @@ html.is-editing [data-tool='edit'] {
   order: -1;
   width: 40px;
   height: 40px;
+  margin-bottom: 3px; /* 和胶囊的底边对齐（胶囊底下那 3px 是阴影） */
 }
 
 html:not(.is-editing) .helper {
@@ -318,13 +336,13 @@ html[data-motion='false'] .helper__caret {
   left: 50%;
   bottom: var(--panel-gap);
   z-index: 49;
-  translate: -50% 0;
+  translate: calc(-50% - 3px) 0;
   width: 320px;
   max-width: calc(100vw - 32px);
-  border-radius: 20px;
+  border-radius: 18px;
   background: var(--tool-bg);
   color: var(--ink);
-  box-shadow: 0 20px 50px rgb(0 0 0 / 0.18), 0 2px 6px rgb(0 0 0 / 0.1), inset 0 0 0 1px var(--tool-line);
+  box-shadow: inset 0 0 0 2px var(--tool-line), 6px 6px 0 var(--tool-line);
   transform-origin: 50% 100%;
   animation: panel-in 0.28s var(--ease);
 }
@@ -350,24 +368,24 @@ html[data-motion='false'] .helper__caret {
 
 .panel__close {
   position: absolute;
-  top: -12px;
-  right: -12px;
+  top: -11px;
+  right: -11px;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--tool-hover);
+  background: var(--tool-bg);
   color: var(--ink);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+  box-shadow: inset 0 0 0 2px var(--tool-line), 2px 2px 0 var(--tool-line);
   cursor: pointer;
 }
 
 .panel__close .icon {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
 
 .panel__scope {
@@ -504,7 +522,7 @@ html[data-motion='false'] .helper__caret {
   overflow: hidden;
   border: 0;
   border-radius: 10px;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+  box-shadow: inset 0 0 0 2px var(--tool-line);
   cursor: pointer;
 }
 
@@ -513,9 +531,10 @@ html[data-motion='false'] .helper__caret {
 }
 
 .palette[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 2.5px var(--tool-accent);
+  box-shadow: inset 0 0 0 3px var(--tool-accent);
 }
 
+/* 面板里的按钮也是漫画按钮：淡紫底、墨线、硬阴影，按下去阴影变短 */
 .p-button {
   width: 100%;
   height: 38px;
@@ -526,11 +545,13 @@ html[data-motion='false'] .helper__caret {
   color: var(--tool-on-accent);
   font-weight: 600;
   cursor: pointer;
-  transition: transform 0.15s var(--ease);
+  box-shadow: inset 0 0 0 2px var(--tool-line), 3px 3px 0 var(--tool-line);
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 
 .p-button:active {
-  transform: scale(0.97);
+  transform: translate(2px, 2px);
+  box-shadow: inset 0 0 0 2px var(--tool-line), 1px 1px 0 var(--tool-line);
 }
 
 .p-button--ghost {
@@ -555,7 +576,7 @@ html[data-motion='false'] .helper__caret {
 
 /* 折叠起来的几组（效果面板里） */
 .acc {
-  border-top: 1px solid var(--tool-line);
+  border-top: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
 }
 
 .acc summary {
@@ -620,8 +641,8 @@ html[data-motion='false'] .helper__caret {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.24);
+  background: var(--tool-bg);
+  box-shadow: 0 0 0 1.6px var(--tool-line);
   transition: translate 0.2s var(--ease);
 }
 
@@ -717,7 +738,7 @@ html[data-motion='false'] .helper__caret {
   height: 8px;
   border: 1.5px solid var(--tool-accent);
   border-radius: 1px;
-  background: #fff;
+  background: var(--card);
 }
 
 .ring__h[data-pos='tl'] {

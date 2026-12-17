@@ -328,7 +328,7 @@ export function mountDock(): void {
   /** 单独改选中那块屏幕的网点 */
   const localSeg = () => {
     const current = selected?.dataset.toneLevel ?? 'default'
-    const options: [string, string][] = [['default', '跟着页面'], ['none', '无'], ['fine', '细'], ['mid', '中'], ['bold', '粗']]
+    const options: [string, string][] = [['default', '默认'], ['none', '无'], ['fine', '细'], ['mid', '中'], ['bold', '粗']]
     return `<div class="seg">${options.map(([value, label]) => `<button type="button" data-local="tone" data-value="${value}" aria-pressed="${value === current}">${label}</button>`).join('')}</div>`
   }
 
