@@ -1,15 +1,20 @@
 /**
- * 网站上的所有文字都在这个文件里。现在放的是示例，换成你自己的就行。
- * 没有内容的地方留空字符串，页面上对应的那一项会自动藏起来。
+ * 网站上的所有文字都在这个文件里。没有内容的地方留空字符串，页面上对应的那一项会自动藏起来。
  */
 
 /* ---------- 页眉和页脚 ---------- */
 
 export const site = {
+  /** 对外的名字 */
+  name: 'kami',
   /** 页眉中间的手写签名，点了回到顶部 */
-  name: 'kami-ay1',
+  handle: 'kami-ay1',
+  role: '前端开发',
+  place: '杭州',
+  /** 手写体的一句话，放在页脚签名上面 */
+  tagline: 'attention is all u need',
   /** 联系邮箱。留空的话，页脚的"打个招呼"就只链到下面的链接 */
-  email: '',
+  email: '1598362368@qq.com',
   links: [{ label: 'GitHub', url: 'https://github.com/kami-ay1' }],
   /** 简历的下载地址（比如 resume.pdf）。留空就不显示"下载简历" */
   resume: '',
@@ -27,27 +32,29 @@ export interface ChipSlot {
 }
 
 export const hero = {
+  /** 大标题上面那一小行 */
+  eyebrow: `${site.role} · ${site.place}`,
   /** {0} {1} {2} 会被下面三个胶囊替掉 */
-  line: '我做{0}，写{1}，也搭{2}。',
+  line: '我做{0}，接{1}，也搭{2}。',
   slots: [
-    { words: ['网站', '看板', '小程序'], icon: 'code', tone: 'fine' },
-    { words: ['工具', '脚本', '插件'], icon: 'wrench', tone: 'lines' },
-    { words: ['界面', '组件', '动效'], icon: 'cube', tone: 'solid' },
+    { words: ['后台', '小程序', '商城'], icon: 'code', tone: 'fine' },
+    { words: ['AI 工作流', 'Node 接口', 'Agent 工具'], icon: 'wrench', tone: 'lines' },
+    { words: ['界面', '组件', '装修页'], icon: 'cube', tone: 'solid' },
   ] as ChipSlot[],
   /** 大标题下面那行灰字，接一排词标 */
   tail: '常用这些，也给这些团队做过事：',
   /** 词标。style 决定它用哪种字重和字距，看起来像不同的标志 */
   marks: [
-    { text: 'Vue', style: 'bold' },
-    { text: 'NUXT', style: 'wide' },
+    { text: 'Vue 3', style: 'bold' },
     { text: 'TypeScript', style: 'semi' },
-    { text: 'Node.js', style: 'mono' },
-    { text: '校园团队', style: 'round' },
-    { text: '开源社区', style: 'serif' },
+    { text: 'uni-app', style: 'mono' },
+    { text: 'qiankun', style: 'wide' },
+    { text: '晓柚新零售', style: 'round' },
+    { text: '西软文旅', style: 'serif' },
   ],
-  /** 两行小字 */
-  now: '现在：在做一个让任务自己排队的小工具。',
-  hire: '想一起做点东西？',
+  /** 两行小字的第一行。第二行由 hero.hire 生成 */
+  now: '现在：写前端，接 AI，做开源。',
+  hire: '有合适的机会？',
 }
 
 /* ---------- 项目：每一块"屏幕"是一个项目 ---------- */
@@ -75,95 +82,101 @@ export interface Project {
   stack: string[]
   /** 项目地址。没有就留空 */
   url: string
-  /** 左边大图里的线稿场景：任务看板 / 聊天 / 3D 展厅 */
-  scene: 'board' | 'chat' | 'world'
+  /** 项目地址那颗按钮上的字 */
+  urlLabel: string
+  /** 左边大图里的线稿场景：管理后台 / 聊天窗口 / 低代码装修编辑器 */
+  scene: 'board' | 'chat' | 'editor'
   /** 点"近景"时镜头推到画面的哪个位置（百分比） */
   closeup: [number, number]
   /** 右边三张小卡片的数字 */
   stats: Stat[]
-  /** 每周完成的数量，画成小柱状图，最后一个会涂黑 */
-  chart: number[]
+  /** 小柱状图。没有合适的数字就不要放 */
+  chart?: { label: string; note?: string; values: number[] }
   /** 点"细节"后看到的要点 */
   highlights: { title: string; text: string }[]
 }
 
 export const projects: Project[] = [
   {
-    id: 'starmap',
-    code: 'STARMAP',
-    name: '星图 · 团队任务看板',
-    year: '2025',
-    role: '独立开发',
-    summary: '把任务、进度和负责人放进一块看板，拖一下就能改状态。',
+    id: 'crm',
+    code: 'XIAOYOU CRM',
+    name: '晓柚 CRM 管理平台',
+    year: '2026',
+    role: '前端开发 · 杭州天柚',
+    summary: '给服饰零售企业做的 CRM：会员、商品、门店、积分营销和消息通知都在里面，集团总部和各运营中心一起用。',
     description:
-      '给五个人以内的小团队做的任务看板。每个人一眼能看到自己在做什么、卡在哪一步；站会的时候投到屏幕上，十分钟就能开完。',
-    focus: ['看板交互', '实时同步', '设计系统'],
-    stack: ['Vue', 'Node.js', 'WebSocket'],
+      '所属的晓柚新零售产品体系覆盖 300 多个品牌、18 万导购和 6000 万在线会员。我负责商品详情页、购物车、订单管理等核心模块的需求开发和优化，也主导了构建工具的替换。',
+    focus: ['实时推送', '长列表性能', '构建提速'],
+    stack: ['Vue 3', 'TypeScript', 'Vuex', 'Element Plus', 'Rspack'],
     url: '',
+    urlLabel: '查看项目',
     scene: 'board',
-    closeup: [58, 72],
+    closeup: [56, 70],
     stats: [
-      { label: '进行中', value: '128', note: '本周新增 14 条' },
-      { label: '按时完成', value: '96%', tone: 'dots' },
-      { label: '团队评分', value: '4.9', tone: 'lines' },
+      { label: '订单状态延迟', value: '1 秒', note: 'WebSocket 替代轮询' },
+      { label: 'SKU 列表渲染', value: '−50%', note: '虚拟滚动', tone: 'dots' },
+      { label: '请求数', value: '−80%', note: '服务器主动推送', tone: 'lines' },
     ],
-    chart: [34, 58, 46, 80, 64, 104, 88],
+    chart: { label: '构建时间', note: 'Webpack 5 分钟 → Rspack 30 秒', values: [5, 0.5] },
     highlights: [
-      { title: '拖一下就改状态', text: '卡片跟着鼠标走，松手前就能看到它会落在哪一列。' },
-      { title: '不用刷新', text: '别人改了什么，你的屏幕上会立刻多一个小红点。' },
-      { title: '一块屏幕讲清楚', text: '站会模式会把每个人手上的事按人排好，字体放到最后一排也看得见。' },
+      { title: '订单状态不用轮询', text: '改用 WebSocket，服务器有变化就主动推。状态更新延迟降到 1 秒，请求数少了 80%。' },
+      { title: 'SKU 列表不卡', text: '上虚拟滚动，渲染和请求都只管看得见的那一段，列表渲染时间减少 50%。' },
+      { title: '构建从五分钟到 30 秒', text: '主导把 Webpack 换成 Rspack，改完开发体验完全不一样。' },
+      { title: '日常', text: '维护商品详情页、购物车、订单管理等核心模块的需求开发和优化。' },
     ],
   },
   {
-    id: 'echo',
-    code: 'ECHO',
-    name: '回声 · 语音笔记',
-    year: '2024',
-    role: '前端 + 交互设计',
-    summary: '按住说话，松手就变成一条带文字的笔记，还能接着往下问。',
+    id: 'studio',
+    code: 'STORE AI',
+    name: '店搭 AI',
+    year: '2026',
+    role: '前端开发 · 开源',
+    summary: '给服饰零售门店用的 AI 创作平台：说一句话选品，Agent 出搭配方案，再生成营销图片。',
     description:
-      '一个手机上的语音笔记应用。说完一段话，它会整理成文字并标出里面的待办；对着笔记继续提问，它会从你以前说过的内容里找答案。',
-    focus: ['语音交互', '信息整理', '移动端'],
-    stack: ['uni-app', 'Node.js', 'MySQL'],
-    url: '',
+      '在工作里给品牌商家做过魔柚 AI 商家平台，开源的店搭 AI 是同一件事的本地版：商品用 CSV 导入，Qdrant 做语义检索，搭配 Agent 和生图直接调用模型接口，不经过中间平台。',
+    focus: ['语义检索', 'Agent 工具调用', 'SSE'],
+    stack: ['Vue 3', 'TypeScript', 'Node.js', 'Qdrant', 'Vercel AI SDK'],
+    url: 'https://github.com/kami-ay1/retail-store-ai-studio',
+    urlLabel: '在 GitHub 看',
     scene: 'chat',
     closeup: [56, 36],
     stats: [
-      { label: '笔记条数', value: '2.4k', note: '三个月的用量' },
-      { label: '转写准确', value: '93%', tone: 'dots' },
-      { label: '回头率', value: '61%', tone: 'lines' },
+      { label: '单次导入', value: '2000', note: '条商品，CSV' },
+      { label: 'Agent 工具', value: '3', note: '搜商品 · 读详情 · 出搭配', tone: 'dots' },
+      { label: '执行过程', value: 'SSE', note: '状态和工具调用实时可见', tone: 'lines' },
     ],
-    chart: [22, 40, 36, 62, 74, 96, 90],
     highlights: [
-      { title: '按住就能说', text: '不用找按钮，按住屏幕任意位置开始，松手就存下来。' },
-      { title: '自动挑出待办', text: '说了"明天要交"，它会单独列一条，到时间提醒你。' },
-      { title: '接着问', text: '问"上周说过什么"，它会把相关的几条笔记翻出来。' },
+      { title: '一句话选品', text: '输入"夏季办公室日常穿着，清爽不闷热"这样的要求，按语义相关性在本店商品里找，可以只看有库存的。' },
+      { title: 'Agent 出搭配', text: '三个工具：搜商品、读商品详情、保存搭配方案。每一步的执行状态和工具调用记录通过 SSE 推到问答窗口，商家能看着它做。' },
+      { title: '从方案到图', text: '采纳搭配方案后直接进入生图流程，用模特图和商品图生成搭配图。' },
+      { title: '批量导入', text: 'CSV 一次最多导入 2000 条商品，素材和商品关联好，创作时直接复用。' },
     ],
   },
   {
-    id: 'orbit',
-    code: 'ORBIT',
-    name: '轨道 · 网页里的 3D 展厅',
-    year: '2024',
-    role: '课程设计 · 前端',
-    summary: '不用装软件，打开网页就能在展厅里走来走去看作品。',
+    id: 'mall',
+    code: 'MALL',
+    name: '会员商城与低代码装修平台',
+    year: '2026',
+    role: '项目 · 前端',
+    summary: '一套面向 H5 和微信小程序的会员商城，加一个低代码装修平台：运营在后台配页面，商城跟着变。',
     description:
-      '毕业设计的前身：把一个展厅搬进浏览器。用键盘走路、用鼠标看，点一下展品会凑近看细节。重点是让页面在普通笔记本上也能保持流畅。',
-    focus: ['3D 交互', '性能优化', '镜头'],
-    stack: ['TypeScript', 'WebGL', 'Vite'],
+      '把原生商城迁到 uni-app，商品列表、详情、优惠券、购物车一套代码跑多个平台；装修平台里做了商品、商品分组这些物料，运营自己调整商品来源和展示样式。',
+    focus: ['多端复用', '低代码物料', '数据一致性'],
+    stack: ['uni-app', 'Vue 3', 'TypeScript', 'Pinia', 'Ant Design Vue'],
     url: '',
-    scene: 'world',
-    closeup: [52, 60],
+    urlLabel: '查看项目',
+    scene: 'editor',
+    closeup: [50, 52],
     stats: [
-      { label: '展品', value: '36', note: '分三个展区' },
-      { label: '平均帧率', value: '58', tone: 'dots', note: '核显笔记本' },
-      { label: '首屏加载', value: '1.8s', tone: 'lines' },
+      { label: '商品模块', value: '4', note: '列表、详情、优惠券、购物车' },
+      { label: '运行端', value: '2', note: 'H5 和微信小程序', tone: 'dots' },
+      { label: '提交路径', value: '3', note: '保存、预览、草稿', tone: 'lines' },
     ],
-    chart: [48, 52, 60, 66, 70, 78, 82],
     highlights: [
-      { title: '走着看', text: 'WASD 走路、鼠标转头，和玩游戏一样，不用学。' },
-      { title: '轻', text: '模型按远近分级，远处的先放一个轮廓，走近了再换细的。' },
-      { title: '镜头不晕', text: '转弯和加速都有缓动，看久了不头晕。' },
+      { title: '跨页选商品不丢', text: '封装商品搜索、分组筛选和跨页选择，用 ID 去重、数量校验和异步确认保护，解决翻页后选择丢失、重复选品、取消弹窗后还提交旧结果的问题。' },
+      { title: '装修物料', text: '商品、商品分组做成物料，支持大图、双列等布局，复用同一套展示组件和属性协议。' },
+      { title: '所见即所存', text: '编辑预览和接口提交的数据长得不一样，就封装了统一的序列化逻辑，覆盖保存、预览、草稿三条路径，兼容既有接口。' },
+      { title: '少维护一份逻辑', text: '迁移原生商城时复用既有接口并适配多个平台，同一套业务逻辑不用在每端再写一遍。' },
     ],
   },
 ]
@@ -180,23 +193,33 @@ export interface SkillGroup {
 export const about = {
   code: 'PROFILE',
   name: '关于我',
-  title: '前端开发，喜欢把想法做成能点、能玩的东西。',
+  title: '在杭州写前端，也把 AI 接进开发流程。',
   paragraphs: [
-    '我是 kami-ay1。平时主要写前端，Vue 和 TypeScript 用得最多，后端也能自己从零搭起来。',
-    '下班以后会折腾一些小工具和网页里的 3D 场景，这个站就是其中之一。',
-    '不做东西的时候，我喜欢拍照、看电影、出去走走。',
+    `我是 ${site.name}，GitHub 上叫 ${site.handle}。我是全栈 coder，在写代码，做开源；白天的工作是前端，主要写 Vue 3、TypeScript 和小程序。`,
+    '做过服饰零售的 CRM、文旅管理平台，也做过会员商城和低代码装修平台。习惯把慢的地方调快：虚拟滚动、WebSocket、换构建工具这些事都干过。',
+    '在杭州西软实习时，设计过一套 AI 辅助的开发流程：把后台 CRUD 和表单页的 Prompt 做成模板，配上 Avue 的 JSON 配置，页面能自动生成，开发效率提升三成左右。',
+    '最近花时间最多的是 AI 和工程怎么接起来：用 Codex、Claude Code 辅助开发，用 Coze、SSE 和向量检索把 Agent 做进产品。',
   ],
   skills: [
-    { name: '前端', items: ['HTML / CSS', 'JavaScript', 'TypeScript', 'Vue', 'Nuxt', 'uni-app'], main: 3 },
-    { name: '后端', items: ['Node.js', 'Java', 'Spring Boot', 'MySQL'], main: 1 },
-    { name: '工具', items: ['Git', 'Docker', 'Linux', 'Vite'], main: 1 },
+    { name: '前端', items: ['Vue 3', 'TypeScript', 'React', 'uni-app', '微信小程序', 'qiankun', 'Element Plus', 'Ant Design Vue'], main: 3 },
+    { name: '工程', items: ['Vite', 'Webpack', 'Rspack', 'pnpm', 'Git', '性能优化'], main: 2 },
+    { name: '后端与 AI', items: ['Node.js', 'Express', 'NestJS', 'Coze', 'SSE', 'Qdrant', 'Python'], main: 2 },
+    { name: '其他', items: ['英语四级', 'PETS-2'], main: 0 },
   ] as SkillGroup[],
   timeline: [
-    { year: '2022', event: '入学 · 计算机系' },
-    { year: '2023', event: '第一个上线的小项目' },
-    { year: '2024', event: '实习 · 前端开发' },
-    { year: '2025', event: '毕业设计 · 团队任务看板' },
-    { year: '现在', event: '在找下一件想做的事' },
+    { year: '2022.09', event: '入学 · 浙江科技大学 数字媒体技术' },
+    { year: '2025.09', event: '杭州西软 · 前端开发实习生，qiankun 微前端的文旅平台' },
+    { year: '2026.04', event: '杭州天柚 · 前端开发，晓柚 CRM 和魔柚 AI 商家平台' },
+    { year: '2026.06', event: '本科毕业' },
+    { year: '2026.07', event: '多端会员商城与低代码装修平台' },
+    { year: '现在', event: '在杭州，写代码，做开源' },
+  ],
+  /** 开源仓库 */
+  oss: [
+    { name: 'retail-store-ai-studio', lang: 'TypeScript', note: '店搭 AI：零售门店的商品搭配与营销创作平台，Agent、SSE 和 Qdrant 语义检索。', url: 'https://github.com/kami-ay1/retail-store-ai-studio' },
+    { name: '3b1b-style-video-skill', lang: 'Python', note: '给 AI 助手用的 skill：把 3Blue1Brown 风格的中文讲解视频做成一条流水线，Manim 动画、逐词同步的旁白和字幕、配乐。', url: 'https://github.com/kami-ay1/3b1b-style-video-skill' },
+    { name: '3blue1brown-style-video', lang: 'Python', note: '用 Manim 做的讲解视频。第 1 期：Java 静态字段与静态方法。', url: 'https://github.com/kami-ay1/3blue1brown-style-video' },
+    { name: 'Travel-diary-uni-app-project', lang: 'Vue', note: 'uni-app 旅游笔记小程序。', url: 'https://github.com/kami-ay1/Travel-diary-uni-app-project' },
   ],
 }
 
@@ -205,5 +228,5 @@ export const about = {
 export const footer = {
   statement: '我喜欢做新东西，也喜欢把旧东西改好。',
   hello: '打个招呼',
-  helloSub: '有项目想聊，或者只是想认识一下，都可以。',
+  helloSub: '有合适的机会、项目想聊，或者只是想认识一下，都可以写邮件。',
 }

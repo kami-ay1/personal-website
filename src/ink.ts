@@ -104,10 +104,10 @@ const bar = (x: number, y: number, w: number, h = 7, fill = INK) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="${fill}"/>`
 
 function board(p: string) {
-  const kpis: [number, string, string][] = [
-    [150, '128', '进行中'],
-    [282, '96%', '按时完成'],
-    [414, '4.9', '团队评分'],
+  const kpis: [number, string, string, number][] = [
+    [150, '300+', '合作品牌', 30],
+    [282, '18万', '导购', 30],
+    [414, '6000万', '在线会员', 24],
   ]
   const bars = [34, 58, 46, 80, 64, 104, 88]
   return `
@@ -123,9 +123,9 @@ function board(p: string) {
     <text x="61" y="163" text-anchor="middle" font-size="13" font-weight="700" fill="${CARD}">+ 新建</text>
     ${kpis
       .map(
-        ([x, value, label]) => `
+        ([x, value, label, size]) => `
       <rect x="${x}" y="64" width="118" height="86" rx="12" fill="${CARD}" stroke="${INK}" stroke-width="2.4"/>
-      <text x="${x + 14}" y="112" font-size="30" font-weight="700" fill="${INK}">${value}</text>
+      <text x="${x + 14}" y="112" font-size="${size}" font-weight="700" fill="${INK}">${value}</text>
       <text x="${x + 14}" y="136" font-size="12" fill="${INK}" opacity=".55">${label}</text>`,
       )
       .join('')}
@@ -179,43 +179,60 @@ function chat(p: string) {
     <rect x="322" y="284" width="20" height="18" rx="9" fill="${INK}"/>`
 }
 
-function world(p: string) {
-  const vx = 287
-  const vy = 139
-  const rays = Array.from({ length: 19 }, (_, k) => k - 9)
-    .map((k) => `<path d="M${vx} ${vy}L${vx + k * 78} 332" stroke="${INK}" stroke-width="2.2" opacity="${k % 3 === 0 ? 1 : 0.55}"/>`)
+/** 低代码装修编辑器：左边物料，中间画布，右边属性面板 */
+function editor(p: string) {
+  const box = (x: number, y: number, w: number, h: number, fill = CARD, r = 9) =>
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${INK}" stroke-width="2.4"/>`
+  /** 属性面板里一行灰一点的小字 */
+  const hint = (x: number, y: number, w: number) => `<g opacity=".42">${bar(x, y, w, 5)}</g>`
+  const materials = [0, 1, 2, 3]
+    .map(
+      (k) => `${box(16, 78 + k * 50, 96, 40)}
+      <rect x="26" y="${88 + k * 50}" width="20" height="20" rx="5" fill="${k === 1 ? `url(#${p}dots)` : CARD}" stroke="${INK}" stroke-width="1.8"/>
+      ${bar(54, 93 + k * 50, 44)}${hint(54, 103 + k * 50, 30)}`,
+    )
     .join('')
-  const rows: string[] = []
-  for (let t = 0.12; t < 1; t += 0.085) rows.push(`<path d="M0 ${(vy + (332 - vy) * t * t).toFixed(1)}h552" stroke="${INK}" stroke-width="1.6" opacity=".55"/>`)
-  const cubes: [number, number, number][] = [
-    [150, 170, 34],
-    [300, 120, 24],
-    [420, 196, 42],
-  ]
   return `
-    ${tone(p + 'dots', 4.2, 0.9, 0.8)}
+    ${tone(p + 'dots', 4.2, 0.9, 0.5)}
+    ${tone(p + 'fill', 4, 0.7, 0.6)}
     ${frame(CARD)}
-    <circle cx="75" cy="65" r="35" fill="${CARD}"/>
-    <circle cx="75" cy="65" r="33" fill="url(#${p}dots)"/>
-    <circle cx="75" cy="65" r="35" fill="none" stroke="${INK}" stroke-width="2.6"/>
-    ${rays}${rows.join('')}
-    <ellipse cx="${vx}" cy="${vy}" rx="70" ry="15" fill="${CARD}"/>
-    ${cubes
-      .map(([cx, cy, s]) => {
-        const w = s * 0.87
-        const top = `${cx},${cy - s} ${cx + w},${cy - s / 2} ${cx},${cy} ${cx - w},${cy - s / 2}`
-        const left = `${cx - w},${cy - s / 2} ${cx},${cy} ${cx},${cy + s} ${cx - w},${cy + s / 2}`
-        const right = `${cx},${cy} ${cx + w},${cy - s / 2} ${cx + w},${cy + s / 2} ${cx},${cy + s}`
-        const stroke = `stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"`
-        return `<polygon points="${left}" fill="url(#${p}dots)"/><polygon points="${right}" fill="${INK}"/>
-          <polygon points="${top}" fill="${CARD}" ${stroke}/><polygon points="${left}" fill="none" ${stroke}/><polygon points="${right}" fill="none" ${stroke}/>`
-      })
-      .join('')}
-    ${Array.from({ length: 7 }, (_, k) => `<path d="M${380 + k * 6} ${34 + k * 9}h${140 - k * 10}" stroke="${INK}" stroke-width="2"/>`).join('')}`
+    <path d="M2 42h548M128 42v290M424 42v290" stroke="${INK}" stroke-width="2.4"/>
+    <circle cx="22" cy="21" r="5.5" fill="${INK}"/>
+    <circle cx="42" cy="21" r="5.5" fill="url(#${p}dots)" stroke="${INK}" stroke-width="1.8"/>
+    <circle cx="62" cy="21" r="5.5" fill="${CARD}" stroke="${INK}" stroke-width="1.8"/>
+    ${bar(16, 60, 64)}
+    ${materials}
+    ${box(142, 58, 268, 262)}
+    <rect x="156" y="72" width="240" height="86" rx="8" fill="url(#${p}fill)"/>
+    <circle cx="352" cy="98" r="12" fill="${CARD}"/>
+    <path d="M156 158v-28l44-32 46 32 40-24 58 40 52-26v38z" fill="${CARD}" opacity=".88"/>
+    ${box(156, 170, 112, 92)}
+    <rect x="168" y="182" width="88" height="44" rx="5" fill="url(#${p}dots)"/>
+    ${bar(168, 238, 60)}${hint(168, 250, 36)}
+    ${box(284, 170, 112, 92)}
+    <rect x="296" y="182" width="88" height="44" rx="5" fill="url(#${p}fill)"/>
+    ${bar(296, 238, 60)}${hint(296, 250, 36)}
+    ${box(156, 274, 240, 32)}
+    <rect x="166" y="280" width="20" height="20" rx="5" fill="url(#${p}dots)" stroke="${INK}" stroke-width="1.8"/>
+    ${bar(194, 288, 120)}
+    ${bar(438, 60, 70)}
+    ${box(438, 74, 100, 28, CARD, 7)}
+    ${bar(450, 85, 44)}
+    <path d="M518 84l5 6 5-6" fill="none" stroke="${INK}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    ${bar(438, 118, 70)}
+    ${box(438, 130, 100, 24, `url(#${p}dots)`, 12)}
+    <circle cx="522" cy="142" r="8" fill="${INK}"/>
+    ${bar(438, 174, 70)}
+    ${box(438, 186, 47, 30, INK, 7)}${box(491, 186, 47, 30)}
+    ${bar(438, 232, 70)}
+    ${box(438, 244, 100, 26, CARD, 6)}
+    ${hint(448, 255, 56)}
+    ${box(438, 282, 100, 30, INK, 9)}
+    <text x="488" y="302" text-anchor="middle" font-size="13" font-weight="700" fill="${CARD}">保存</text>`
 }
 
 /** 生成一个线稿场景。p 是 id 前缀，页面上同时有多个场景时不能重名 */
-export const scene = (name: 'board' | 'chat' | 'world', p: string): string => {
-  const body = { board, chat, world }[name](p)
+export const scene = (name: 'board' | 'chat' | 'editor', p: string): string => {
+  const body = { board, chat, editor }[name](p)
   return `<svg class="scene" viewBox="0 0 552 332" role="img" aria-label="项目界面线稿">${body}</svg>`
 }

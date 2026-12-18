@@ -185,6 +185,15 @@ html[data-motion='false'] .reveal {
   text-align: center;
 }
 
+/* 大标题上面那一小行：做什么、在哪 */
+.hero__who {
+  margin: 0 0 26px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: var(--ink);
+}
+
 .hero > * {
   animation: rise 0.9s var(--ease) backwards;
 }
@@ -194,7 +203,8 @@ html[data-motion='false'] .reveal {
 }
 
 .hero > :nth-child(3),
-.hero > :nth-child(4) {
+.hero > :nth-child(4),
+.hero > :nth-child(5) {
   animation-delay: 0.2s;
 }
 
@@ -401,7 +411,8 @@ html[data-motion='false'] .hero > * {
   color: color-mix(in srgb, var(--ink) 72%, transparent);
 }
 
-.hero .hero__now:first-of-type {
+/* 词标下面那行近况和词标隔开一些 */
+.marks + .hero__now {
   margin-top: 72px;
 }
 
@@ -780,6 +791,21 @@ html[data-misprint='true'] .screen__code::after {
   height: auto;
 }
 
+.card--chart .card__text {
+  display: grid;
+  gap: 2px;
+}
+
+.card--chart .card__note {
+  font-size: 14px;
+}
+
+.card--chart line.is-base {
+  stroke: var(--ink);
+  stroke-width: 2;
+  opacity: 0.28;
+}
+
 .card--chart rect {
   fill: var(--card);
   stroke: var(--ink);
@@ -927,9 +953,10 @@ html[data-misprint='true'] .screen__code::after {
   margin-top: 28px;
 }
 
+/* 左边一列放分组名，宽度跟着最长的名字走（"后端与 AI"），不换行 */
 .skill {
   display: grid;
-  grid-template-columns: 56px 1fr;
+  grid-template-columns: max-content 1fr;
   gap: 12px;
   align-items: start;
 }
@@ -1133,6 +1160,19 @@ html[data-misprint='true'] .screen__code::after {
   font-size: 34px;
 }
 
+/* 页脚签名上面那句手写体的话 */
+.footer__tagline {
+  margin: 88px 0 0;
+  font-family: var(--font-hand);
+  font-size: 30px;
+  line-height: 1.2;
+  color: color-mix(in srgb, var(--ink) 72%, transparent);
+}
+
+.footer__tagline + .sig--footer {
+  margin-top: 6px;
+}
+
 .footer__year {
   margin: 28px 0 0;
   font-size: 15px;
@@ -1141,6 +1181,99 @@ html[data-misprint='true'] .screen__code::after {
 
 .footer__year a {
   font-weight: 600;
+}
+
+/* ---------- 开源 ---------- */
+
+.oss {
+  margin-top: 72px;
+}
+
+.oss__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 22px;
+}
+
+.oss__head h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.oss__all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.oss__all:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.oss__all .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.oss__list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+/* 一个仓库一张小卡：仓库名、语言、一句话 */
+.oss__item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 18px 20px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease);
+}
+
+.oss__item:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 32px 56px rgb(0 0 0 / 0.14);
+}
+
+/* 仓库名用等宽字，长了会自己换行 */
+.oss__name {
+  font-family: ui-monospace, 'SF Mono', Consolas, 'Courier New', monospace;
+  font-size: 15px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.oss__lang {
+  padding: 2px 9px;
+  border: 1.5px solid var(--ink);
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.oss__note {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: color-mix(in srgb, var(--ink) 74%, transparent);
 }
 
 /* ---------- 窄屏 ---------- */
@@ -1174,6 +1307,10 @@ html[data-misprint='true'] .screen__code::after {
 
   .footer__cols {
     justify-content: flex-start;
+  }
+
+  .oss__list {
+    grid-template-columns: 1fr;
   }
 }
 

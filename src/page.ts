@@ -2,7 +2,7 @@
  * 把 content.ts 里的内容拼成一整页。结构照着参考站来：
  * 手写签名 → 居中的大标题（胶囊词）→ 词标 → 两行说明 → 一块块"屏幕" → 页脚。
  */
-import { about, footer, hero, projects, site, type Project, type Stat } from './content'
+import { about, footer, hero, projects, site, type Project } from './content'
 import { icon, scene, smiley } from './ink'
 import deskUrl from './assets/desk.jpg'
 import portraitUrl from './assets/portrait.jpg'
@@ -35,11 +35,11 @@ function screenBar(code: string) {
     </header>`
 }
 
-/** 右边的卡片：三张数字卡加一张小柱状图 */
+/** 右边的卡片：三张数字卡。项目里有可以比的数字时，再加一张小柱状图，最后一根涂黑 */
 function cards(p: Project) {
   const items = p.stats
     .map(
-      (s: Stat) => `
+      (s) => `
       <article class="card card--${s.tone ?? 'plain'}">
         <span class="card__label">${s.label}</span>
         <strong class="card__value">${s.value}</strong>
@@ -47,19 +47,28 @@ function cards(p: Project) {
       </article>`,
     )
     .join('')
-  const max = Math.max(...p.chart)
-  const bars = p.chart
+  if (!p.chart) return items
+  const values = p.chart.values
+  const slot = 196 / values.length
+  const width = Math.min(30, slot * 0.5)
+  const bars = values
     .map((v, i) => {
-      const h = (v / max) * 52
-      return `<rect x="${i * 28 + 5}" y="${(58 - h).toFixed(1)}" width="18" height="${h.toFixed(1)}" rx="4" class="${i === p.chart.length - 2 ? 'is-solid' : ''}"/>`
+      const h = Math.max(5, (v / Math.max(...values)) * 52)
+      return `<rect x="${(i * slot + (slot - width) / 2).toFixed(1)}" y="${(60 - h).toFixed(1)}" width="${width.toFixed(1)}" height="${h.toFixed(1)}" rx="5" class="${i === values.length - 1 ? 'is-solid' : ''}"/>`
     })
     .join('')
-  return `${items}<article class="card card--chart"><span class="card__label">每周完成</span><svg viewBox="0 0 196 64" aria-hidden="true">${bars}</svg></article>`
+  return `${items}<article class="card card--chart">
+    <div class="card__text">
+      <span class="card__label">${p.chart.label}</span>
+      ${p.chart.note ? `<span class="card__note">${p.chart.note}</span>` : ''}
+    </div>
+    <svg viewBox="0 0 196 64" aria-hidden="true"><line class="is-base" x1="4" y1="60.5" x2="192" y2="60.5"/>${bars}</svg>
+  </article>`
 }
 
 function projectScreen(p: Project, i: number) {
   return `
-    <section class="screen reveal" id="${p.id}" data-edit="屏幕 ${pad(i + 1)} · ${p.name}">
+    <section class="screen reveal" id="${p.id}" data-edit="屏幕 ${pad(i + 1)} · ${p.name.split(' ')[0]}">
       <div class="screen__paper" aria-hidden="true"></div>
       <svg class="screen__ink" aria-hidden="true"><path pathLength="1"/></svg>
       ${screenBar(p.code)}
@@ -85,16 +94,40 @@ function projectScreen(p: Project, i: number) {
               <ul class="points">${p.highlights.map((h) => `<li><strong>${h.title}</strong><span>${h.text}</span></li>`).join('')}</ul>
             </div>
           </div>
-          ${p.url ? `<a class="button" href="${p.url}" target="_blank" rel="noopener">查看项目${icon('arrow')}</a>` : ''}
+          ${p.url ? `<a class="button" href="${p.url}" target="_blank" rel="noopener">${p.urlLabel}${icon('arrow')}</a>` : ''}
         </div>
       </div>
-      <dl class="wrap meta" data-edit="信息栏 · ${p.name}">
+      <dl class="wrap meta" data-edit="信息栏 · ${p.name.split(' ')[0]}">
         <dt>${p.year}</dt><dd class="meta__name">${p.name}</dd>
         <dt>我的角色</dt><dd>${p.role}</dd>
         <dt>描述</dt><dd>${p.description}</dd>
         <dt>技术栈</dt><dd>${p.stack.join('、')}</dd>
         <dt>关注点</dt><dd>${p.focus.join('、')}</dd>
       </dl>
+    </section>`
+}
+
+/** 关于我下面那一排开源仓库 */
+function ossList() {
+  const all = site.links.find((l) => l.url && /github\.com/.test(l.url))
+  return `
+    <section class="wrap oss" data-edit="开源">
+      <div class="oss__head">
+        <h3>开源</h3>
+        ${all ? `<a class="oss__all" href="${all.url}?tab=repositories" target="_blank" rel="noopener">全部仓库${icon('arrow')}</a>` : ''}
+      </div>
+      <div class="oss__list">
+        ${about.oss
+          .map(
+            (r) => `
+          <a class="oss__item" href="${r.url}" target="_blank" rel="noopener" data-edit="开源 · ${r.name}">
+            <span class="oss__name">${r.name}</span>
+            ${r.lang ? `<span class="oss__lang">${r.lang}</span>` : ''}
+            <span class="oss__note">${r.note}</span>
+          </a>`,
+          )
+          .join('')}
+      </div>
     </section>`
 }
 
@@ -133,6 +166,7 @@ function aboutScreen(index: number) {
           ${about.timeline.map((t) => `<li><span class="timeline__year">${t.year}</span><span class="timeline__event">${t.event}</span></li>`).join('')}
         </ol>
       </div>
+      ${about.oss.length ? ossList() : ''}
     </section>`
 }
 
@@ -157,18 +191,20 @@ function footerHtml() {
       <a class="hello" href="${helloHref}"${outside}>${icon('mail')}${footer.hello}</a>
       <p class="footer__sub">${footer.helloSub}</p>
       <div class="footer__cols">
-        <ul>${projects.map((p) => `<li><a href="#${p.id}">${p.name.split(' · ')[0]}</a></li>`).join('')}<li><a href="#about">关于我</a></li></ul>
+        <ul>${projects.map((p) => `<li><a href="#${p.id}">${p.name.split(' ')[0]}</a></li>`).join('')}<li><a href="#about">关于我</a></li></ul>
         <ul>${about.skills.flatMap((g) => g.items.map((it) => `<li>${it}</li>`)).join('')}</ul>
-        <ul>${links.map((l) => `<li><a href="${l.url}" target="_blank" rel="noopener">${l.label}</a></li>`).join('')}${site.resume ? `<li><a href="${site.resume}" target="_blank" rel="noopener">下载简历</a></li>` : ''}</ul>
+        <ul>${links.map((l) => `<li><a href="${l.url}" target="_blank" rel="noopener">${l.label}</a></li>`).join('')}${site.email ? `<li><a href="mailto:${site.email}">邮箱</a></li>` : ''}${site.resume ? `<li><a href="${site.resume}" target="_blank" rel="noopener">下载简历</a></li>` : ''}</ul>
       </div>
-      <span class="sig sig--footer" aria-hidden="true">${site.name}</span>
+      ${site.tagline ? `<p class="footer__tagline">${site.tagline}</p>` : ''}
+      <span class="sig sig--footer" aria-hidden="true">${site.handle}</span>
       <p class="footer__year">${new Date().getFullYear()}${site.resume ? '' : first ? ` · <a href="${first.url}" target="_blank" rel="noopener">${first.label}</a>` : ''}</p>
     </footer>`
 }
 
 export const page = (): string => `
-  <a class="sig" href="#top" data-edit="签名">${site.name}</a>
+  <a class="sig" href="#top" data-edit="签名">${site.handle}</a>
   <section class="hero">
+    ${hero.eyebrow ? `<p class="hero__who">${hero.eyebrow}</p>` : ''}
     <h1 class="hero__line" data-edit="大标题">${heroLine()}<span class="hero__tail">${units(hero.tail)}</span></h1>
     <div class="marks" data-edit="词标" aria-label="常用的技术和合作过的团队">
       ${hero.marks.map((m) => `<span class="mark mark--${m.style}">${m.text}</span>`).join('')}
