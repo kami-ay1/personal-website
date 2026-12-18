@@ -26,6 +26,17 @@ function heroLine() {
   return units(hero.line, (piece) => piece.replace(/\{(\d)\}/g, (_, i) => chips[Number(i)]))
 }
 
+/** 标题里的 | 标出不能拆开的词组，窄屏换行只在词组之间发生（.nb 不换行）。
+ *  词组末尾的空格要留在外壳之间，不然那里就没法换行 */
+const phrase = (text: string) =>
+  text
+    .split('|')
+    .map((part) => `${`<span class="nb">${part.trimEnd()}</span>`}${/\s$/.test(part) ? ' ' : ''}`)
+    .join('')
+
+/** 去掉标题里的 |，用在只要纯文字的地方 */
+const plain = (text: string) => text.replace(/\|/g, '')
+
 function screenBar(code: string) {
   return `
     <header class="screen__bar">
@@ -68,23 +79,23 @@ function cards(p: Project) {
 
 function projectScreen(p: Project, i: number) {
   return `
-    <section class="screen reveal" id="${p.id}" data-edit="屏幕 ${pad(i + 1)} · ${p.name.split(' ')[0]}">
+    <section class="screen reveal" id="${p.id}" data-edit="屏幕 ${pad(i + 1)} · ${p.short}">
       <div class="screen__paper" aria-hidden="true"></div>
       <svg class="screen__ink" aria-hidden="true"><path pathLength="1"/></svg>
       ${screenBar(p.code)}
       <div class="wrap screen__body">
         <figure class="shot" data-shot="0" style="--fx:${p.closeup[0]}%;--fy:${p.closeup[1]}%">
           <div class="shot__stage">${scene(p.scene, p.id)}</div>
-          <div class="shot__tabs" role="tablist" aria-label="${p.name}的镜头">
+          <div class="shot__tabs" role="tablist" aria-label="${plain(p.name)}的镜头">
             <button type="button" role="tab" aria-selected="true" data-shot="0">远景</button>
             <button type="button" role="tab" aria-selected="false" data-shot="1">近景</button>
           </div>
         </figure>
         <div class="brief">
           <p class="eyebrow">${p.year} · ${p.role}</p>
-          <h2>${p.name}</h2>
+          <h2>${phrase(p.name)}</h2>
           <p class="brief__text">${p.summary}</p>
-          <div class="tabs" role="tablist" aria-label="${p.name}的内容">
+          <div class="tabs" role="tablist" aria-label="${plain(p.name)}的内容">
             <button type="button" role="tab" aria-selected="true" data-tab="0">概览</button>
             <button type="button" role="tab" aria-selected="false" data-tab="1">细节</button>
           </div>
@@ -97,8 +108,8 @@ function projectScreen(p: Project, i: number) {
           ${p.url ? `<a class="button" href="${p.url}" target="_blank" rel="noopener">${p.urlLabel}${icon('arrow')}</a>` : ''}
         </div>
       </div>
-      <dl class="wrap meta" data-edit="信息栏 · ${p.name.split(' ')[0]}">
-        <dt>${p.year}</dt><dd class="meta__name">${p.name}</dd>
+      <dl class="wrap meta" data-edit="信息栏 · ${p.short}">
+        <dt>${p.year}</dt><dd class="meta__name">${plain(p.name)}</dd>
         <dt>我的角色</dt><dd>${p.role}</dd>
         <dt>描述</dt><dd>${p.description}</dd>
         <dt>技术栈</dt><dd>${p.stack.join('、')}</dd>
@@ -153,7 +164,7 @@ function aboutScreen(index: number) {
         </figure>
         <div class="brief">
           <p class="eyebrow">关于我</p>
-          <h2>${about.title}</h2>
+          <h2>${phrase(about.title)}</h2>
           ${about.paragraphs.map((text) => `<p class="brief__text">${text}</p>`).join('')}
           <div class="skills">${skills}</div>
         </div>
@@ -191,7 +202,7 @@ function footerHtml() {
       <a class="hello" href="${helloHref}"${outside}>${icon('mail')}${footer.hello}</a>
       <p class="footer__sub">${footer.helloSub}</p>
       <div class="footer__cols">
-        <ul>${projects.map((p) => `<li><a href="#${p.id}">${p.name.split(' ')[0]}</a></li>`).join('')}<li><a href="#about">关于我</a></li></ul>
+        <ul>${projects.map((p) => `<li><a href="#${p.id}">${p.short}</a></li>`).join('')}<li><a href="#about">关于我</a></li></ul>
         <ul>${about.skills.flatMap((g) => g.items.map((it) => `<li>${it}</li>`)).join('')}</ul>
         <ul>${links.map((l) => `<li><a href="${l.url}" target="_blank" rel="noopener">${l.label}</a></li>`).join('')}${site.email ? `<li><a href="mailto:${site.email}">邮箱</a></li>` : ''}${site.resume ? `<li><a href="${site.resume}" target="_blank" rel="noopener">下载简历</a></li>` : ''}</ul>
       </div>

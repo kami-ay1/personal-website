@@ -72,7 +72,10 @@ export interface Project {
   id: string
   /** 标题栏中间的英文代号，用像素字显示 */
   code: string
+  /** 名字。可以用 | 标出不能拆开的词组，窄屏换行时只在词组之间换 */
   name: string
+  /** 简称。页脚的链接和编辑模式下的标记用它，别太长 */
+  short: string
   year: string
   role: string
   /** 一两句话说它做了什么 */
@@ -100,7 +103,8 @@ export const projects: Project[] = [
   {
     id: 'crm',
     code: 'XIAOYOU CRM',
-    name: '晓柚 CRM 管理平台',
+    name: '晓柚 CRM |管理平台',
+    short: '晓柚 CRM',
     year: '2026',
     role: '前端开发 · 杭州天柚',
     summary: '给服饰零售企业做的 CRM：会员、商品、门店、积分营销和消息通知都在里面，集团总部和各运营中心一起用。',
@@ -111,7 +115,7 @@ export const projects: Project[] = [
     url: '',
     urlLabel: '查看项目',
     scene: 'board',
-    closeup: [56, 70],
+    closeup: [76, 83],
     stats: [
       { label: '订单状态延迟', value: '1 秒', note: 'WebSocket 替代轮询' },
       { label: 'SKU 列表渲染', value: '−50%', note: '虚拟滚动', tone: 'dots' },
@@ -129,6 +133,7 @@ export const projects: Project[] = [
     id: 'studio',
     code: 'STORE AI',
     name: '店搭 AI',
+    short: '店搭 AI',
     year: '2026',
     role: '前端开发 · 开源',
     summary: '给服饰零售门店用的 AI 创作平台：说一句话选品，Agent 出搭配方案，再生成营销图片。',
@@ -155,7 +160,8 @@ export const projects: Project[] = [
   {
     id: 'mall',
     code: 'MALL',
-    name: '会员商城与低代码装修平台',
+    name: '会员商城与|低代码装修平台',
+    short: '会员商城',
     year: '2026',
     role: '项目 · 前端',
     summary: '一套面向 H5 和微信小程序的会员商城，加一个低代码装修平台：运营在后台配页面，商城跟着变。',
@@ -166,7 +172,7 @@ export const projects: Project[] = [
     url: '',
     urlLabel: '查看项目',
     scene: 'editor',
-    closeup: [50, 52],
+    closeup: [98, 36],
     stats: [
       { label: '商品模块', value: '4', note: '列表、详情、优惠券、购物车' },
       { label: '运行端', value: '2', note: 'H5 和微信小程序', tone: 'dots' },
@@ -193,7 +199,8 @@ export interface SkillGroup {
 export const about = {
   code: 'PROFILE',
   name: '关于我',
-  title: '在杭州写前端，也把 AI 接进开发流程。',
+  /** 标题。| 标出不能拆开的词组 */
+  title: '在杭州写前端，|也把 AI 接进|开发流程。',
   paragraphs: [
     `我是 ${site.name}，GitHub 上叫 ${site.handle}。我是全栈 coder，在写代码，做开源；白天的工作是前端，主要写 Vue 3、TypeScript 和小程序。`,
     '做过服饰零售的 CRM、文旅管理平台，也做过会员商城和低代码装修平台。习惯把慢的地方调快：虚拟滚动、WebSocket、换构建工具这些事都干过。',

@@ -397,6 +397,8 @@ html[data-motion='false'] .hero > * {
 .mark--round {
   font-family: var(--font-display);
   font-weight: 700;
+  /* 窄体标题字没有粗体，合成粗体会把笔画粘成一团，就不要合成 */
+  font-synthesis: none;
 }
 
 .mark--serif {
@@ -680,6 +682,11 @@ html[data-misprint='true'] .screen__code::after {
   text-wrap: balance;
 }
 
+/* 标题里不许拆开的词（page.ts 的 phrase 包的） */
+.nb {
+  white-space: nowrap;
+}
+
 .brief__text {
   max-width: 46ch;
   margin: 18px 0 0;
@@ -816,8 +823,12 @@ html[data-misprint='true'] .screen__code::after {
   fill: var(--ink);
 }
 
+/* "细节"是一个列表，要占满整行（不然只落在卡片网格的第一格），要点排成两列 */
 .points {
+  grid-column: 1 / -1;
   display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  align-content: start;
   gap: 14px;
   margin: 0;
   padding: 0;
@@ -1301,6 +1312,10 @@ html[data-misprint='true'] .screen__code::after {
     grid-template-columns: 1fr 1fr;
   }
 
+  .points {
+    grid-template-columns: 1fr;
+  }
+
   .card--chart {
     grid-column: 1 / -1;
   }
@@ -1363,5 +1378,12 @@ html[data-misprint='true'] .screen__code::after {
 
   .sig {
     margin-top: 32px;
+  }
+}
+
+/* 很窄的屏幕：标题里的词组不能拆开，放不下就整体小一号 */
+@media (max-width: 380px) {
+  .brief h2 {
+    font-size: clamp(26px, calc(10.4vw * var(--font-scale)), 42px);
   }
 }
