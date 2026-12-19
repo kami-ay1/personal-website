@@ -236,14 +236,15 @@ html[data-motion='false'] .reveal {
   white-space: nowrap;
 }
 
-/* 胶囊词：白底、软阴影，图标是墨线画的小方块。会轻轻浮着，隔几秒换一个词 */
+/* 胶囊词：白底、软阴影，图标是墨线画的小方块。会轻轻浮着，隔几秒换一个词。
+   高度是文字的行高撑出来的，图标上下自然有空隙；左边留 12，文字右边留 28，方块在胶囊里不贴边 */
 .chip {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: 14px;
   margin: 0 4px;
-  padding: 4px 22px 4px 5px;
+  padding: 4px 28px 4px 12px;
   border-radius: 999px;
   background: var(--card);
   color: var(--ink);
@@ -1341,7 +1342,7 @@ html[data-misprint='true'] .screen__code::after {
 
   .chip {
     gap: 10px;
-    padding-right: 16px;
+    padding: 4px 20px 4px 10px;
   }
 
   .chip__icon {
@@ -1381,9 +1382,14 @@ html[data-misprint='true'] .screen__code::after {
   }
 }
 
-/* 很窄的屏幕：标题里的词组不能拆开，放不下就整体小一号 */
+/* 很窄的屏幕：标题里的词组不能拆开，放不下就整体小一号；胶囊里的留白也收一点 */
 @media (max-width: 380px) {
   .brief h2 {
     font-size: clamp(26px, calc(10.4vw * var(--font-scale)), 42px);
+  }
+
+  .chip {
+    gap: 8px;
+    padding: 4px 16px 4px 8px;
   }
 }
