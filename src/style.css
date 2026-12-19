@@ -396,61 +396,42 @@ html[data-motion='false'] .chip:hover .chip__icon {
   box-shadow: none;
 }
 
-/* 词标：像一排标志，各用不同的字重和字距 */
-.marks {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
+/* 技术栈：项目的官方单色标志 + 名称，直接摆出来。
+   宽屏 6 列两行；窄屏减列数；手机上图标在上、名称在下（见下面的媒体查询） */
+.stack {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 22px 16px;
   align-items: center;
-  gap: 20px clamp(28px, 6vw, 88px);
-  margin-top: 88px;
-  font-size: 24px;
+  justify-items: center;
+  max-width: 1200px;
+  margin: 76px auto 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stack__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 600;
   line-height: 1;
-}
-
-.mark {
-  opacity: 0.92;
   white-space: nowrap;
-  transition: opacity 0.3s var(--ease), transform 0.3s var(--ease);
 }
 
-.mark:hover {
-  opacity: 1;
-  transform: translateY(-2px);
+/* 技术栈的小方块比胶囊里的 小一号，底纹沿用胶囊的三种 */
+.chip__icon--stack {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  border-width: 2px;
 }
 
-.mark--bold {
-  font-weight: 800;
-  letter-spacing: -0.03em;
-}
-
-.mark--wide {
-  font-weight: 700;
-  letter-spacing: 0.28em;
-  padding-left: 0.28em;
-}
-
-.mark--semi {
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.mark--mono {
-  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  font-weight: 600;
-  font-size: 22px;
-}
-
-.mark--round {
-  font-family: var(--font-display);
-  font-weight: 700;
-  /* 窄体标题字没有粗体，合成粗体会把笔画粘成一团，就不要合成 */
-  font-synthesis: none;
-}
-
-.mark--serif {
-  font-family: 'Songti SC', STSong, SimSun, serif;
-  font-weight: 700;
+.chip__icon .glyph {
+  position: relative;
+  width: 22px;
+  height: 22px;
 }
 
 .hero__now {
@@ -460,8 +441,8 @@ html[data-motion='false'] .chip:hover .chip__icon {
   color: color-mix(in srgb, var(--ink) 72%, transparent);
 }
 
-/* 词标下面那行近况和词标隔开一些 */
-.marks + .hero__now {
+/* 技术栈下面那行近况和技术栈隔开一些 */
+.stack + .hero__now {
   margin-top: 72px;
 }
 
@@ -1376,6 +1357,37 @@ html[data-misprint='true'] .screen__code::after {
   }
 }
 
+/* 技术栈：再窄就放不下 6 列（最长的"Ant Design Vue"会挤进隔壁格子），4 列、3 列地减 */
+@media (max-width: 1200px) {
+  .stack {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-width: 860px;
+  }
+}
+
+@media (max-width: 800px) {
+  .stack {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* 手机：技术栈图标在上、名称在下，名称放得下就不断开 */
+@media (max-width: 640px) {
+  .stack {
+    gap: 20px 10px;
+    margin-top: 56px;
+  }
+
+  .stack__item {
+    flex-direction: column;
+    gap: 8px;
+    font-size: 14px;
+    line-height: 1.25;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
 @media (max-width: 560px) {
   .hero {
     padding-top: 72px;
@@ -1395,11 +1407,6 @@ html[data-misprint='true'] .screen__code::after {
     width: 38px;
     height: 38px;
     border-radius: 12px;
-  }
-
-  .marks {
-    gap: 16px 28px;
-    font-size: 20px;
   }
 
   .bento__pane {

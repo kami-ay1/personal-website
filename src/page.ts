@@ -1,9 +1,9 @@
 /**
  * 把 content.ts 里的内容拼成一整页。结构照着参考站来：
- * 手写签名 → 居中的大标题（胶囊词）→ 词标 → 两行说明 → 一块块"屏幕" → 页脚。
+ * 手写签名 → 居中的大标题（胶囊词）→ 技术栈 → 两行说明 → 一块块"屏幕" → 页脚。
  */
 import { about, footer, hero, projects, site, type Project } from './content'
-import { icon, scene, smiley } from './ink'
+import { brand, icon, scene, smiley } from './ink'
 import deskUrl from './assets/desk.jpg'
 import portraitUrl from './assets/portrait.jpg'
 
@@ -217,9 +217,11 @@ export const page = (): string => `
   <section class="hero">
     ${hero.eyebrow ? `<p class="hero__who">${hero.eyebrow}</p>` : ''}
     <h1 class="hero__line" data-edit="大标题">${heroLine()}<span class="hero__tail">${units(hero.tail)}</span></h1>
-    <div class="marks" data-edit="词标" aria-label="常用的技术和合作过的团队">
-      ${hero.marks.map((m) => `<span class="mark mark--${m.style}">${m.text}</span>`).join('')}
-    </div>
+    ${hero.stack.length
+      ? `<ul class="stack" data-edit="技术栈" aria-label="常用的技术">
+      ${hero.stack.map((s) => `<li class="stack__item"><i class="chip__icon chip__icon--stack chip__icon--${s.tone ?? 'plain'}">${brand(s.icon)}</i><span class="stack__name">${s.name}</span></li>`).join('')}
+    </ul>`
+      : ''}
     <p class="hero__now">${hero.now}</p>
     <p class="hero__now">${hireLine()}</p>
   </section>

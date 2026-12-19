@@ -2,6 +2,8 @@
  * 网站上的所有文字都在这个文件里。没有内容的地方留空字符串，页面上对应的那一项会自动藏起来。
  */
 
+import type { BrandName } from './ink'
+
 /* ---------- 页眉和页脚 ---------- */
 
 export const site = {
@@ -22,6 +24,13 @@ export const site = {
 
 /* ---------- 开场 ---------- */
 
+/** 技术栈里的一项。tone 是图标底下的小方块底纹：细网点 / 白 / 斜线 */
+export interface StackItem {
+  name: string
+  icon: BrandName
+  tone?: 'fine' | 'plain' | 'lines'
+}
+
 export interface ChipSlot {
   /** 这几个词轮流出现在胶囊里，第一个是最先显示的。写大范围的名称（设计、网页这种），不写具体项目名 */
   words: string[]
@@ -41,17 +50,23 @@ export const hero = {
     { words: ['产品', '项目', '原型'], icon: 'cube', tone: 'lines' },
     { words: ['设计', '界面', '交互'], icon: 'pen', tone: 'solid' },
   ] as ChipSlot[],
-  /** 大标题下面那行灰字，接一排词标 */
-  tail: '常用这些，也给这些团队做过事：',
-  /** 词标。style 决定它用哪种字重和字距，看起来像不同的标志 */
-  marks: [
-    { text: 'Vue 3', style: 'bold' },
-    { text: 'TypeScript', style: 'semi' },
-    { text: 'uni-app', style: 'mono' },
-    { text: 'qiankun', style: 'wide' },
-    { text: '晓柚新零售', style: 'round' },
-    { text: '西软文旅', style: 'serif' },
-  ],
+  /** 大标题下面那行灰字，接一排技术栈 */
+  tail: '常用这些：',
+  /** 技术栈：图标 + 名称，直接摆出来。图标是项目的官方单色标志，能用哪些见 ink.ts 的 BRANDS */
+  stack: [
+    { name: 'Vue 3', icon: 'vue', tone: 'fine' },
+    { name: 'TypeScript', icon: 'typescript' },
+    { name: 'React', icon: 'react' },
+    { name: 'Vite', icon: 'vite', tone: 'fine' },
+    { name: 'Webpack', icon: 'webpack' },
+    { name: 'pnpm', icon: 'pnpm', tone: 'fine' },
+    { name: 'Git', icon: 'git', tone: 'lines' },
+    { name: 'Node.js', icon: 'node' },
+    { name: 'Express', icon: 'express' },
+    { name: 'Python', icon: 'python', tone: 'fine' },
+    { name: '微信小程序', icon: 'wechat' },
+    { name: 'Ant Design Vue', icon: 'antdesign' },
+  ] as StackItem[],
   /** 两行小字的第一行。第二行由 hero.hire 生成 */
   now: '现在：写前端，接 AI，做开源。',
   hire: '有合适的机会？',
