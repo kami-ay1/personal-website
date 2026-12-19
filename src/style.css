@@ -29,6 +29,8 @@
   --font-hand: 'Caveat Variable', 'Segoe Script', 'Bradley Hand', cursive;
 
   --ease: cubic-bezier(0.34, 0.8, 0.34, 1);
+  /* 带一点回弹的缓动，用在图标抬起来、转进来这种"弹一下"的地方 */
+  --ease-pop: cubic-bezier(0.42, 1.67, 0.21, 0.9);
   --shadow-chip: 0 10px 24px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.08);
   --shadow-card: 0 24px 48px rgb(0 0 0 / 0.1);
 
@@ -236,7 +238,7 @@ html[data-motion='false'] .reveal {
   white-space: nowrap;
 }
 
-/* 胶囊词：白底、软阴影，图标是墨线画的小方块。会轻轻浮着，隔几秒换一个词。
+/* 胶囊词：白底、软阴影，图标是墨线画的小方块。会轻轻浮着，隔几秒换一个词，点一下也能换。
    高度是文字的行高撑出来的，图标上下自然有空隙；左边留 12，文字右边留 28，方块在胶囊里不贴边 */
 .chip {
   position: relative;
@@ -251,25 +253,36 @@ html[data-motion='false'] .reveal {
   font-weight: 600;
   white-space: nowrap;
   vertical-align: middle;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
   box-shadow: var(--shadow-chip);
-  transition: transform 0.5s var(--ease), box-shadow 0.5s var(--ease);
+  transition: background-color 0.15s var(--ease), scale 0.35s var(--ease-pop);
   animation: chip-float 7s ease-in-out infinite;
   transform-origin: 50% 100%;
 }
 
-.chip:nth-of-type(2) {
+/* 三个胶囊错开相位浮着，不要一起一落 */
+.chip[data-slot='1'] {
   animation-delay: -2.3s;
 }
 
-.chip:nth-of-type(3) {
+.chip[data-slot='2'] {
   animation-delay: -4.1s;
 }
 
-.chip:hover {
-  z-index: 1;
-  transform: translateY(-6px) rotate(-2.5deg) scale(1.04);
-  box-shadow: 0 20px 36px rgb(0 0 0 / 0.14), 0 2px 4px rgb(0 0 0 / 0.08);
-  animation: none;
+/* 悬浮照参考站的做法：胶囊自己不跳，只是底色变一点；按下去缩一下。
+   动的是里面的图标：放大、歪一点、带一条硬阴影，三个胶囊一左一右地歪（见图标那段）。
+   触屏上没有真正的悬浮，点一下之后不要一直保持悬浮的样子 */
+@media (hover: hover) {
+  .chip:hover {
+    z-index: 1;
+    background: color-mix(in srgb, var(--ink) 5%, var(--card));
+  }
+}
+
+.chip:active {
+  scale: 0.96;
 }
 
 @keyframes chip-float {
@@ -308,6 +321,31 @@ html[data-motion='false'] .reveal {
   background: var(--card);
   border: 2.5px solid var(--ink);
   overflow: hidden;
+  transition: scale 0.35s var(--ease-pop), rotate 0.35s var(--ease-pop), box-shadow 0.35s var(--ease);
+}
+
+@media (hover: hover) {
+  .chip:hover .chip__icon {
+    scale: 1.14;
+    rotate: -6deg;
+    box-shadow: 3px 4px 0 color-mix(in srgb, var(--ink) 26%, transparent);
+  }
+
+  .chip[data-slot='1']:hover .chip__icon {
+    rotate: 6deg;
+  }
+}
+
+/* 换词的时候，图标转着进来 */
+.chip.is-swap .chip__icon {
+  animation: icon-in 0.35s var(--ease-pop);
+}
+
+@keyframes icon-in {
+  from {
+    scale: 0.4;
+    rotate: -30deg;
+  }
 }
 
 .chip__icon::before {
@@ -345,9 +383,17 @@ html[data-motion='false'] .reveal {
   color: var(--card);
 }
 
+/* 关掉动效：不浮、不转，悬浮时图标也不抬起来（底色照变，还有反馈） */
 html[data-motion='false'] .chip,
+html[data-motion='false'] .chip__icon,
 html[data-motion='false'] .hero > * {
   animation: none;
+}
+
+html[data-motion='false'] .chip:hover .chip__icon {
+  scale: none;
+  rotate: none;
+  box-shadow: none;
 }
 
 /* 词标：像一排标志，各用不同的字重和字距 */

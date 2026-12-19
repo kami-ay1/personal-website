@@ -21,7 +21,7 @@ function units(text: string, fill: (piece: string) => string = (piece) => piece)
 function heroLine() {
   const chips = hero.slots.map(
     (slot, i) =>
-      `<span class="chip" data-slot="${i}" data-edit="胶囊 · 第 ${i + 1} 个词"><i class="chip__icon chip__icon--${slot.tone}">${icon(slot.icon)}</i><span class="chip__word">${slot.words[0]}</span></span>`,
+      `<span class="chip" role="button" tabindex="0" aria-label="换一个词" data-slot="${i}" data-edit="胶囊 · 第 ${i + 1} 个词"><i class="chip__icon chip__icon--${slot.tone}">${icon(slot.icon)}</i><span class="chip__word">${slot.words[0]}</span></span>`,
   )
   return units(hero.line, (piece) => piece.replace(/\{(\d)\}/g, (_, i) => chips[Number(i)]))
 }

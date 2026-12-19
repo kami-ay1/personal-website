@@ -20,6 +20,7 @@ export type IconName =
   | 'code'
   | 'wrench'
   | 'cube'
+  | 'pen'
   | 'mail'
   | 'arrow'
 
@@ -58,6 +59,8 @@ const ICONS: Record<IconName, string> = {
   code: `<rect x="2.4" y="3.6" width="19.2" height="16.8" rx="2.8" ${P}/><path d="M2.6 8.2h18.8"/><circle cx="5.4" cy="5.9" r="1.1" ${K}/><circle cx="8.2" cy="5.9" r=".9" fill="none" stroke-width="1.3"/><circle cx="10.8" cy="5.9" r=".9" fill="none" stroke-width="1.3"/><path d="M9.4 11 7.2 14.6l2.2 3.6M14.6 11l2.2 3.6-2.2 3.6M13 10.2l-2 8.8"/>`,
   // 工具：一把扳手
   wrench: `<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" ${P}/>`,
+  // 设计：一支钢笔尖，笔尖朝左下，中间一道墨缝和一个气孔
+  pen: `<path d="M3.8 20.2 6 11.4 11.4 6a3.3 3.3 0 0 1 4.6 0l2 2a3.3 3.3 0 0 1 0 4.6L12.6 18z" ${P}/><path d="M3.8 20.2l6.6-6.6"/><circle cx="11.8" cy="12.2" r="1.15" ${K}/>`,
   // 界面：一个方块，右面涂实，左面排线
   cube: `<path d="M4.2 7.1 12 11.5v9.5l-7.8-4.4z" ${P}/><path d="M12 11.5 19.8 7.1v9.5L12 21z" fill="currentColor" stroke="currentColor"/><path d="M12 2.8 19.8 7.1 12 11.5 4.2 7.1z" ${P}/><path d="M6.4 11.3l5.6 3.2M6.4 13.5l5.6 3.2M6.4 15.7l4.3 2.5" stroke-width="1.1"/>`,
   mail: `<rect x="3" y="5" width="18" height="14" rx="2.6" ${P}/><path d="M4.2 7.2 12 13l7.8-5.8"/>`,

@@ -23,10 +23,10 @@ export const site = {
 /* ---------- 开场 ---------- */
 
 export interface ChipSlot {
-  /** 这几个词轮流出现在胶囊里，第一个是最先显示的 */
+  /** 这几个词轮流出现在胶囊里，第一个是最先显示的。写大范围的名称（设计、网页这种），不写具体项目名 */
   words: string[]
   /** 胶囊里的小图标 */
-  icon: 'code' | 'wrench' | 'cube'
+  icon: 'code' | 'cube' | 'pen'
   /** 图标底下的网点：细网点 / 斜线 / 纯黑 */
   tone: 'fine' | 'lines' | 'solid'
 }
@@ -35,11 +35,11 @@ export const hero = {
   /** 大标题上面那一小行 */
   eyebrow: `${site.role} · ${site.place}`,
   /** {0} {1} {2} 会被下面三个胶囊替掉 */
-  line: '我做{0}，接{1}，也搭{2}。',
+  line: '我写{0}，做{1}，也做{2}。',
   slots: [
-    { words: ['后台', '小程序', '商城'], icon: 'code', tone: 'fine' },
-    { words: ['AI 工作流', 'Node 接口', 'Agent 工具'], icon: 'wrench', tone: 'lines' },
-    { words: ['界面', '组件', '装修页'], icon: 'cube', tone: 'solid' },
+    { words: ['软件', '网页', '工具'], icon: 'code', tone: 'fine' },
+    { words: ['产品', '项目', '原型'], icon: 'cube', tone: 'lines' },
+    { words: ['设计', '界面', '交互'], icon: 'pen', tone: 'solid' },
   ] as ChipSlot[],
   /** 大标题下面那行灰字，接一排词标 */
   tail: '常用这些，也给这些团队做过事：',
