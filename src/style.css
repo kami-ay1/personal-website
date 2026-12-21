@@ -396,14 +396,14 @@ html[data-motion='false'] .chip:hover .chip__icon {
   box-shadow: none;
 }
 
-/* 技术栈：项目的官方单色标志 + 名称，直接摆出来。
-   宽屏 6 列两行；窄屏减列数；手机上图标在上、名称在下（见下面的媒体查询） */
+/* 技术栈：项目的标志 + 名称，直接摆出来。
+   一行放几个由列表里垫的换行点决定（见 page.ts）：宽屏一行 8 个，窄屏一行 4 个；
+   手机上改成网格、图标在上名称在下（见下面的媒体查询） */
 .stack {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 22px 16px;
-  align-items: center;
-  justify-items: center;
   max-width: 1200px;
   margin: 76px auto 0;
   padding: 0;
@@ -418,6 +418,12 @@ html[data-motion='false'] .chip:hover .chip__icon {
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
+}
+
+/* 换行点：一个不占高度的空项，独占一行 */
+.stack__break {
+  flex: 0 0 100%;
+  height: 0;
 }
 
 /* 技术栈的小方块比胶囊里的 小一号，底纹沿用胶囊的三种 */
@@ -1357,25 +1363,24 @@ html[data-misprint='true'] .screen__code::after {
   }
 }
 
-/* 技术栈：再窄就放不下 6 列（最长的"Ant Design Vue"会挤进隔壁格子），4 列、3 列地减 */
-@media (max-width: 1200px) {
+/* 技术栈：宽屏只在正中间断一次（一行 8 个，实测第一行要 1129px，所以从 1240 起）。再窄一行 8 个放不下，每 4 个一行 */
+@media (min-width: 1240px) {
+  .stack__break:not([data-after='8']) {
+    display: none;
+  }
+}
+
+/* 手机：技术栈改成 4 列网格，图标在上、名称在下，名称放得下就不断开 */
+@media (max-width: 719px) {
   .stack {
+    display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    max-width: 860px;
-  }
-}
-
-@media (max-width: 800px) {
-  .stack {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-/* 手机：技术栈图标在上、名称在下，名称放得下就不断开 */
-@media (max-width: 640px) {
-  .stack {
     gap: 20px 10px;
     margin-top: 56px;
+  }
+
+  .stack__break {
+    display: none;
   }
 
   .stack__item {
@@ -1385,6 +1390,28 @@ html[data-misprint='true'] .screen__code::after {
     line-height: 1.25;
     white-space: normal;
     text-align: center;
+  }
+
+  .stack__name {
+    max-width: 100%;
+    overflow-wrap: break-word;
+  }
+}
+
+@media (max-width: 420px) {
+  .stack__item {
+    font-size: 13px;
+  }
+}
+
+/* 最窄的手机放不下 4 列，改 3 列；最后一项单独占一行时挪到正中间 */
+@media (max-width: 360px) {
+  .stack {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .stack__item--lone {
+    grid-column: 2;
   }
 }
 

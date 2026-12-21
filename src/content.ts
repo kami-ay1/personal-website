@@ -52,20 +52,25 @@ export const hero = {
   ] as ChipSlot[],
   /** 大标题下面那行灰字，接一排技术栈 */
   tail: '常用这些：',
-  /** 技术栈：图标 + 名称，直接摆出来。图标是项目的官方单色标志，能用哪些见 ink.ts 的 BRANDS */
+  /** 技术栈：图标 + 名称，直接摆出来。图标是项目的标志，能用哪些见 ink.ts 的 BRANDS。
+   *  宽屏一行 8 个，所以前 8 个是一行（前端的），后 8 个是一行（工具和后端） */
   stack: [
     { name: 'Vue 3', icon: 'vue', tone: 'fine' },
     { name: 'TypeScript', icon: 'typescript' },
     { name: 'React', icon: 'react' },
+    { name: 'uni-app', icon: 'uniapp' },
+    { name: '微信小程序', icon: 'wechat' },
+    { name: 'Ant Design Vue', icon: 'antdesign' },
+    { name: 'Element Plus', icon: 'elementplus' },
+    { name: 'qiankun', icon: 'qiankun' },
     { name: 'Vite', icon: 'vite', tone: 'fine' },
     { name: 'Webpack', icon: 'webpack' },
+    { name: 'Rspack', icon: 'rspack' },
     { name: 'pnpm', icon: 'pnpm', tone: 'fine' },
     { name: 'Git', icon: 'git', tone: 'lines' },
     { name: 'Node.js', icon: 'node' },
     { name: 'Express', icon: 'express' },
     { name: 'Python', icon: 'python', tone: 'fine' },
-    { name: '微信小程序', icon: 'wechat' },
-    { name: 'Ant Design Vue', icon: 'antdesign' },
   ] as StackItem[],
   /** 两行小字的第一行。第二行由 hero.hire 生成 */
   now: '现在：写前端，接 AI，做开源。',
@@ -153,7 +158,7 @@ export const projects: Project[] = [
     role: '前端开发 · 开源',
     summary: '给服饰零售门店用的 AI 创作平台：说一句话选品，Agent 出搭配方案，再生成营销图片。',
     description:
-      '在工作里给品牌商家做过魔柚 AI 商家平台，开源的店搭 AI 是同一件事的本地版：商品用 CSV 导入，Qdrant 做语义检索，搭配 Agent 和生图直接调用模型接口，不经过中间平台。',
+      '开源，在本机就能跑：商品用 CSV 导入，Qdrant 做语义检索，搭配 Agent 和生图直接调用模型接口，不经过中间平台。',
     focus: ['语义检索', 'Agent 工具调用', 'SSE'],
     stack: ['Vue 3', 'TypeScript', 'Node.js', 'Qdrant', 'Vercel AI SDK'],
     url: 'https://github.com/kami-ay1/retail-store-ai-studio',

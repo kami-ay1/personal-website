@@ -37,6 +37,20 @@ const phrase = (text: string) =>
 /** 去掉标题里的 |，用在只要纯文字的地方 */
 const plain = (text: string) => text.replace(/\|/g, '')
 
+/** 技术栈：图标在左、名称在右。每摆满 4 个垫一个空的换行点，这一行到此为止
+ *  （宽屏只认正中间那一个，手机上换成网格、都不用，见样式）。
+ *  项数除 3 余 1 时，3 列的手机上最后一项会单独占一行，给它做个记号好挪到正中间 */
+function stackItems() {
+  const n = hero.stack.length
+  return hero.stack
+    .map((s, i) => {
+      const lone = n > 1 && n % 3 === 1 && i === n - 1 ? ' stack__item--lone' : ''
+      const item = `<li class="stack__item${lone}"><i class="chip__icon chip__icon--stack chip__icon--${s.tone ?? 'plain'}">${brand(s.icon)}</i><span class="stack__name">${s.name}</span></li>`
+      return i % 4 === 3 && i < n - 1 ? `${item}<li class="stack__break" data-after="${i + 1}" aria-hidden="true"></li>` : item
+    })
+    .join('')
+}
+
 function screenBar(code: string) {
   return `
     <header class="screen__bar">
@@ -217,11 +231,7 @@ export const page = (): string => `
   <section class="hero">
     ${hero.eyebrow ? `<p class="hero__who">${hero.eyebrow}</p>` : ''}
     <h1 class="hero__line" data-edit="大标题">${heroLine()}<span class="hero__tail">${units(hero.tail)}</span></h1>
-    ${hero.stack.length
-      ? `<ul class="stack" data-edit="技术栈" aria-label="常用的技术">
-      ${hero.stack.map((s) => `<li class="stack__item"><i class="chip__icon chip__icon--stack chip__icon--${s.tone ?? 'plain'}">${brand(s.icon)}</i><span class="stack__name">${s.name}</span></li>`).join('')}
-    </ul>`
-      : ''}
+    ${hero.stack.length ? `<ul class="stack" data-edit="技术栈" aria-label="常用的技术">${stackItems()}</ul>` : ''}
     <p class="hero__now">${hero.now}</p>
     <p class="hero__now">${hireLine()}</p>
   </section>
