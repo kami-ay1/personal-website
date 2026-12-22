@@ -220,7 +220,7 @@ export const about = {
   code: 'PROFILE',
   name: '关于我',
   /** 标题。| 标出不能拆开的词组 */
-  title: '在杭州写前端，|也把 AI 接进|开发流程。',
+  title: '我是|全栈 coder，|坐标杭州，|也把 AI 接进|开发流程。',
   paragraphs: [
     `我是 ${site.name}，GitHub 上叫 ${site.handle}。我是全栈 coder，在写代码，做开源；白天的工作是前端，主要写 Vue 3、TypeScript 和小程序。`,
     '做过服饰零售的 CRM、文旅管理平台，也做过会员商城和低代码装修平台。习惯把慢的地方调快：虚拟滚动、WebSocket、换构建工具这些事都干过。',
